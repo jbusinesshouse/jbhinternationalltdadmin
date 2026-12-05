@@ -123,6 +123,7 @@ const STATUS_TONES: Record<string, Tone> = {
   ended: "gray",
   wholesale: "purple",
   retail: "blue",
+  general: "gray",
 };
 
 export function StatusBadge({ status }: { status: string | null | undefined }) {

@@ -16,13 +16,14 @@ import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 import { useAdminMutation, useAdminQuery } from "@/lib/hooks";
 
-type Audience = "all" | "sellers" | "wholesale" | "retail" | "user";
+type Audience = "all" | "sellers" | "wholesale" | "retail" | "general" | "user";
 
 const AUDIENCES: { value: Audience; label: string }[] = [
   { value: "all", label: "Everyone" },
   { value: "sellers", label: "All sellers (wholesale + retail)" },
   { value: "wholesale", label: "Wholesale sellers" },
   { value: "retail", label: "Retail sellers" },
+  { value: "general", label: "General users (buyers)" },
   { value: "user", label: "One user (by ID)" },
 ];
 

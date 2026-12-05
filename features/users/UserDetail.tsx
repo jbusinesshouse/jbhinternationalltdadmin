@@ -74,7 +74,7 @@ const STATUS_COPY: Record<StatusAction, { title: string; body: string; label: st
   },
   restricted: {
     title: "Restrict account",
-    body: "Blocks seller actions only (listing, editing, sales). Retail buyers can still order and chat. New wholesale sellers sit here until verified.",
+    body: "Blocks seller actions only (listing, editing, sales). The user can still order and chat. New wholesale sellers sit here until verified.",
     label: "Restrict",
   },
   active: {
@@ -389,6 +389,14 @@ export function UserDetail({ id }: { id: string }) {
   );
 }
 
+type AccountTypeValue = "general" | "retail" | "wholesale";
+
+const ACCOUNT_TYPE_CHOICES: { value: AccountTypeValue; label: string; hint: string }[] = [
+  { value: "general", label: "General", hint: "Buyer only — cannot list products" },
+  { value: "retail", label: "Retail", hint: "Retail seller" },
+  { value: "wholesale", label: "Wholesale", hint: "Wholesale seller (MOQ ≥ 6)" },
+];
+
 function StoreTypeModal({
   open,
   userId,
@@ -400,8 +408,8 @@ function StoreTypeModal({
   current: string | null;
   onClose: () => void;
 }) {
-  const [value, setValue] = useState<"wholesale" | "retail">(
-    current === "retail" ? "wholesale" : "retail"
+  const [value, setValue] = useState<AccountTypeValue>(
+    current === "general" ? "retail" : current === "retail" ? "wholesale" : "retail"
   );
   const mutation = useAdminMutation(
     (storeType: string) =>
@@ -413,31 +421,37 @@ function StoreTypeModal({
     <ConfirmModal
       open={open}
       title="Change account type"
-      description="Users cannot change this themselves after signup. Wholesale listings require MOQ ≥ 6; existing products keep their current MOQ until edited."
+      description="Users cannot change this themselves after signup. Wholesale listings require MOQ ≥ 6; existing products keep their current MOQ until edited. A user with products cannot be switched to General."
       confirmLabel="Change type"
       loading={mutation.isPending}
       onClose={onClose}
       onConfirm={() => mutation.mutate(value)}
     >
-      <div className="grid grid-cols-2 gap-2">
-        {(["wholesale", "retail"] as const).map((t) => (
+      <div className="grid grid-cols-3 gap-2">
+        {ACCOUNT_TYPE_CHOICES.map((t) => (
           <button
-            key={t}
+            key={t.value}
             type="button"
-            onClick={() => setValue(t)}
-            className={`rounded-[var(--radius)] border px-3 py-3 text-sm font-medium capitalize transition ${
-              value === t
+            onClick={() => setValue(t.value)}
+            className={`rounded-[var(--radius)] border px-3 py-3 text-left text-sm font-medium transition ${
+              value === t.value
                 ? "border-primary bg-primary-soft text-ink"
                 : "border-border text-muted hover:border-border-strong"
             }`}
           >
-            {t}
-            {current === t && (
+            {t.label}
+            <span className="block text-xs font-normal text-muted-soft">{t.hint}</span>
+            {current === t.value && (
               <span className="block text-xs font-normal text-muted-soft">current</span>
             )}
           </button>
         ))}
       </div>
+      {value === "wholesale" && current === "general" && (
+        <p className="mt-3 text-xs text-muted">
+          The account becomes restricted until you activate it as a verified wholesale seller.
+        </p>
+      )}
     </ConfirmModal>
   );
 }

@@ -17,7 +17,7 @@ import { formatNumber } from "@/lib/format";
 import { useAdminMutation } from "@/lib/hooks";
 import { UserPicker, type PickedUser } from "./UserPicker";
 
-type Audience = "all" | "sellers" | "wholesale" | "retail" | "users";
+type Audience = "all" | "sellers" | "wholesale" | "retail" | "general" | "users";
 
 const QUICK_MAX = 20;
 
@@ -26,6 +26,7 @@ const AUDIENCES: { value: Audience; label: string }[] = [
   { value: "sellers", label: "All sellers (wholesale + retail)" },
   { value: "wholesale", label: "Wholesale sellers" },
   { value: "retail", label: "Retail sellers" },
+  { value: "general", label: "General users (buyers)" },
 ];
 
 type AudienceSize = {

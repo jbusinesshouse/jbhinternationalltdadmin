@@ -100,6 +100,7 @@ export function UsersList() {
             <option value="">All account types</option>
             <option value="wholesale">Wholesale</option>
             <option value="retail">Retail</option>
+            <option value="general">General (buyer only)</option>
             <option value="none">Profile incomplete</option>
           </Select>
           <Select

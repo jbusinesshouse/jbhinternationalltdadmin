@@ -2,9 +2,12 @@
 
 import { Star } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import {
   Avatar,
+  Button,
   Card,
   ErrorState,
   KeyValue,
@@ -14,7 +17,8 @@ import {
 } from "@/components/ui/primitives";
 import { Table, Td, Th, Tr } from "@/components/ui/Table";
 import { displayName, formatBdt, formatDateTime, shortId, titleCase } from "@/lib/format";
-import { useAdminQuery } from "@/lib/hooks";
+import { api } from "@/lib/api";
+import { useAdminMutation, useAdminQuery } from "@/lib/hooks";
 import type { OrderItem, ProfileLite } from "@/lib/types";
 import { ShipmentActions, ShipmentStatus, type Shipment } from "@/features/delivery/Delivery";
 
@@ -31,6 +35,9 @@ type OrderDetailResponse = {
     user_id: string;
     order_items: OrderItem[];
     total: number;
+    cancelled_by?: string | null;
+    cancelled_at?: string | null;
+    cancel_reason?: string | null;
   };
   product: { id: string; name: string; image_url: string | null; status: string | null } | null;
   buyer: ProfileLite | null;
@@ -60,6 +67,14 @@ type CourierFields = {
   parcel_weight_kg?: number | string | null;
 };
 
+const CANCELLED_BY: Record<string, string> = {
+  buyer: "Buyer",
+  seller: "Seller",
+  admin: "Admin (JBH)",
+};
+
+const CANCELLABLE = new Set(["pending", "processing", "shipped", "hold"]);
+
 function PartyCard({ title, person }: { title: string; person: ProfileLite | null }) {
   return (
     <Card title={title}>
@@ -84,6 +99,19 @@ export function OrderDetail({ id }: { id: string }) {
     "orders",
     `/orders/${id}`
   );
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const cancel = useAdminMutation(
+    (reason: string) =>
+      api(`/orders/${id}/cancel`, {
+        method: "POST",
+        body: reason.trim() ? { reason: reason.trim() } : {},
+      }),
+    {
+      invalidate: ["orders"],
+      success: "Order cancelled — buyer and seller notified",
+      onSuccess: () => setCancelOpen(false),
+    }
+  );
 
   if (isPending) return <Spinner />;
   if (error) return <ErrorState error={error} onRetry={() => void refetch()} />;
@@ -102,6 +130,13 @@ export function OrderDetail({ id }: { id: string }) {
           </span>
         }
         description={`Placed ${formatDateTime(order.created_at)}`}
+        actions={
+          CANCELLABLE.has(String(order.status).toLowerCase()) ? (
+            <Button variant="danger" size="sm" onClick={() => setCancelOpen(true)}>
+              Cancel order
+            </Button>
+          ) : undefined
+        }
       />
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -250,6 +285,20 @@ export function OrderDetail({ id }: { id: string }) {
         </div>
 
         <div className="space-y-6">
+          {String(order.status).toLowerCase() === "cancelled" && (
+            <Card title="Cancellation">
+              <KeyValue
+                items={[
+                  [
+                    "Cancelled by",
+                    order.cancelled_by ? CANCELLED_BY[order.cancelled_by] ?? order.cancelled_by : "Unknown (before Dec 2026)",
+                  ],
+                  ["When", order.cancelled_at ? formatDateTime(order.cancelled_at) : null],
+                  ["Reason", order.cancel_reason],
+                ]}
+              />
+            </Card>
+          )}
           <Card title="Delivery">
             <KeyValue
               items={[
@@ -265,6 +314,18 @@ export function OrderDetail({ id }: { id: string }) {
           <PartyCard title="Seller" person={data.seller} />
         </div>
       </div>
+
+      <ConfirmModal
+        open={cancelOpen}
+        title="Cancel this order?"
+        description="The order is cancelled immediately. The buyer and the seller both get a notification. This is recorded in the audit log."
+        confirmLabel="Cancel order"
+        tone="danger"
+        note={{ label: "Reason (shown to buyer and seller)", placeholder: "Optional" }}
+        loading={cancel.isPending}
+        onClose={() => setCancelOpen(false)}
+        onConfirm={(reason) => cancel.mutate(reason)}
+      />
     </>
   );
 }

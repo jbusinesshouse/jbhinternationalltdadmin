@@ -113,6 +113,9 @@ export function OrdersList() {
                   <Td className="font-medium tabular-nums text-foreground">{formatBdt(o.total)}</Td>
                   <Td>
                     <StatusBadge status={o.status} />
+                    {o.cancelled_by && (
+                      <span className="ml-1.5 text-xs text-muted-soft">by {o.cancelled_by}</span>
+                    )}
                   </Td>
                   <Td className="whitespace-nowrap text-xs tabular-nums text-muted-soft">
                     {formatDateTime(o.created_at)}

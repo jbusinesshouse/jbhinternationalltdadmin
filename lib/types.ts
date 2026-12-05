@@ -33,6 +33,8 @@ export type OrderItem = {
 export type OrderRow = {
   id: string;
   status: string;
+  /** buyer | seller | admin — set when the order was cancelled (Dec 2026+). */
+  cancelled_by?: string | null;
   created_at: string;
   full_name: string | null;
   phone?: string | null;
@@ -61,6 +63,7 @@ export type Overview = {
       total: number;
       wholesale: number;
       retail: number;
+      general: number;
       other: number;
       frozen: number;
       restricted: number;

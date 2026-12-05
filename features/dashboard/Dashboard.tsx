@@ -319,7 +319,13 @@ export function Dashboard() {
             <p className="mb-2.5 text-[11px] font-medium uppercase tracking-[0.04em] text-muted-soft">
               Accounts
             </p>
-            <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="grid grid-cols-4 gap-2 text-center">
+              <div>
+                <p className="text-base font-semibold tabular-nums text-ink">
+                  {formatNumber(stats.users.general ?? 0)}
+                </p>
+                <p className="text-[11px] text-muted">General</p>
+              </div>
               <div>
                 <p className="text-base font-semibold tabular-nums text-ink">
                   {formatNumber(stats.users.wholesale)}
