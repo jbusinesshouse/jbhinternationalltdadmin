@@ -78,6 +78,15 @@ export type Overview = {
     latestOrders: OrderRow[];
     latestUsers: Profile[];
   };
+  /** sms.net.bd balance (signup / guest checkout codes). Missing on older API builds. */
+  sms?: {
+    configured: boolean;
+    balance: number | null;
+    validUntil: string | null;
+    low: boolean;
+    error: string | null;
+    checkedAt: string;
+  };
 };
 
 export type ProductRow = {

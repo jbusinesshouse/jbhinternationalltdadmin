@@ -8,6 +8,7 @@ import {
   Megaphone,
   Package,
   Star,
+  TriangleAlert,
   UserCheck,
   Users,
   UsersRound,
@@ -28,6 +29,7 @@ import { cn } from "@/lib/cn";
 import { displayName, formatBdt, formatNumber, timeAgo } from "@/lib/format";
 import { useOverview } from "@/lib/hooks";
 import type { Overview } from "@/lib/types";
+import { SmsProtection } from "./SmsProtection";
 
 const QUEUES: {
   key: keyof Overview["pending"];
@@ -117,6 +119,33 @@ function ActivityChart({ series }: { series: Overview["stats"]["series"] }) {
   );
 }
 
+/** Shown only when SMS codes (signup, guest checkout) are at risk. */
+function SmsBalanceBanner({ sms }: { sms: Overview["sms"] }) {
+  if (!sms?.configured || (!sms.low && !sms.error)) return null;
+  const expired = sms.validUntil ? new Date(sms.validUntil).getTime() < new Date(sms.checkedAt).getTime()
+    : false;
+  const detail = sms.error
+    ? `Could not check the SMS balance: ${sms.error}`
+    : expired
+      ? "The SMS package validity has expired."
+      : `SMS balance is low: ${formatBdt(sms.balance ?? 0)}.`;
+  return (
+    <div
+      role="alert"
+      className={cn(
+        "mb-5 flex items-start gap-3 rounded-xl px-4 py-3 text-sm ring-1 sm:mb-6",
+        sms.error ? "bg-warning-soft text-warning ring-amber-200/80" : "bg-danger-soft text-danger ring-red-200/80"
+      )}
+    >
+      <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <p>
+        <span className="font-semibold">{detail}</span> Signup and guest checkout codes stop
+        working when it runs out. Recharge at portal.sms.net.bd.
+      </p>
+    </div>
+  );
+}
+
 export function Dashboard() {
   const router = useRouter();
   const { data, error, isPending, refetch } = useOverview();
@@ -137,6 +166,8 @@ export function Dashboard() {
         title="Dashboard"
         description="Queues and marketplace health for JBH International Limited."
       />
+
+      <SmsBalanceBanner sms={data.sms} />
 
       {/* Hero attention + metrics */}
       <div className="mb-5 grid min-w-0 gap-3 sm:mb-6 lg:mb-7 lg:grid-cols-12 lg:gap-4">
@@ -472,6 +503,8 @@ export function Dashboard() {
           )}
         </Card>
       </div>
+
+      <SmsProtection sms={data.sms} />
     </>
   );
 }
