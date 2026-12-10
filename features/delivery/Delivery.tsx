@@ -23,7 +23,7 @@ import { api } from "@/lib/api";
 import { displayName, formatBdt, formatDateTime, shortId, timeAgo } from "@/lib/format";
 import { PAGE_SIZE, useAdminMutation, useAdminQuery } from "@/lib/hooks";
 
-type Tab = "attention" | "shipments" | "stores" | "ledger";
+type Tab = "attention" | "shipments" | "stores" | "withdrawals" | "ledger";
 
 type Shipment = {
   id: string;
@@ -516,6 +516,245 @@ function Ledger() {
   );
 }
 
+type Withdrawal = {
+  id: string;
+  seller_id: string;
+  amount: number;
+  method: "bkash" | "nagad" | "bank";
+  account_name: string;
+  account_number: string;
+  bank_name: string | null;
+  branch_name: string | null;
+  routing_number: string | null;
+  status: string;
+  reference: string | null;
+  admin_note: string | null;
+  reject_reason: string | null;
+  requested_at: string;
+  paid_at: string | null;
+  seller: { id: string; full_name: string | null; store_name: string | null; phone: string | null } | null;
+};
+
+const METHOD_NAME: Record<Withdrawal["method"], string> = { bkash: "bKash", nagad: "Nagad", bank: "Bank" };
+const WITHDRAWAL_FILTERS = [
+  ["open", "Open"],
+  ["paid", "Paid"],
+  ["rejected", "Rejected"],
+  ["cancelled", "Cancelled"],
+  ["all", "All"],
+] as const;
+
+function CopyText({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      className="ml-1 rounded border border-gray-200 px-1.5 text-[11px] text-gray-500 hover:border-primary hover:text-primary"
+      onClick={() => {
+        void navigator.clipboard.writeText(text).then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        });
+      }}
+    >
+      {copied ? "Copied" : "Copy"}
+    </button>
+  );
+}
+
+function Withdrawals() {
+  const [filter, setFilter] = useState<(typeof WITHDRAWAL_FILTERS)[number][0]>("open");
+  const [offset, setOffset] = useState(0);
+  const [paying, setPaying] = useState<Withdrawal | null>(null);
+  const [rejecting, setRejecting] = useState<Withdrawal | null>(null);
+  const [reference, setReference] = useState("");
+  const [note, setNote] = useState("");
+  const { data, error, isPending, refetch } = useAdminQuery<{ withdrawals: Withdrawal[]; total: number }>(
+    "withdrawals",
+    "/delivery/withdrawals",
+    { status: filter, limit: PAGE_SIZE, offset },
+    { refetchInterval: 60_000 }
+  );
+  const processing = useAdminMutation(
+    (id: string) => api(`/delivery/withdrawals/${id}/processing`, { method: "POST" }),
+    { invalidate: ["withdrawals"], success: "Marked as processing" }
+  );
+  const paid = useAdminMutation(
+    (v: { id: string; reference: string; note: string }) =>
+      api(`/delivery/withdrawals/${v.id}/paid`, {
+        method: "POST",
+        body: { reference: v.reference, note: v.note || null },
+      }),
+    {
+      invalidate: ["withdrawals", "ledger"],
+      success: "Marked paid — the seller was notified",
+      onSuccess: () => {
+        setPaying(null);
+        setReference("");
+        setNote("");
+      },
+    }
+  );
+  const reject = useAdminMutation(
+    (v: { id: string; reason: string }) =>
+      api(`/delivery/withdrawals/${v.id}/reject`, { method: "POST", body: { reason: v.reason } }),
+    { invalidate: ["withdrawals"], success: "Request rejected", onSuccess: () => setRejecting(null) }
+  );
+
+  return (
+    <Card
+      bodyClassName="p-0"
+      description="Sellers' withdrawal requests. Send the money in bKash / Nagad / the bank (JBH pays the fee), then mark it paid with the TrxID. Promise to sellers: paid within 2 hours."
+    >
+      <div className="flex flex-wrap gap-2 border-b border-gray-100 p-3">
+        {WITHDRAWAL_FILTERS.map(([value, label]) => (
+          <Button
+            key={value}
+            size="sm"
+            variant={filter === value ? "primary" : "secondary"}
+            onClick={() => {
+              setFilter(value);
+              setOffset(0);
+            }}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+      {isPending ? (
+        <Spinner />
+      ) : error ? (
+        <ErrorState error={error} onRetry={() => void refetch()} />
+      ) : !data?.withdrawals.length ? (
+        <EmptyState title={filter === "open" ? "No open requests" : "Nothing here"} />
+      ) : (
+        <>
+          <Table>
+            <thead>
+              <tr>
+                <Th>Seller</Th>
+                <Th>Amount</Th>
+                <Th>Send to</Th>
+                <Th>Status</Th>
+                <Th>Requested</Th>
+                <Th className="text-right" />
+              </tr>
+            </thead>
+            <tbody>
+              {data.withdrawals.map((w) => {
+                const open = w.status === "requested" || w.status === "processing";
+                const ageHours = (Date.now() - new Date(w.requested_at).getTime()) / 3600_000;
+                return (
+                  <Tr key={w.id}>
+                    <Td>
+                      <Link href={`/users/${w.seller_id}`} className="font-medium hover:text-primary">
+                        {w.seller ? displayName(w.seller) : shortId(w.seller_id)}
+                      </Link>
+                      <p className="text-xs text-gray-500">{w.seller?.phone}</p>
+                    </Td>
+                    <Td className="font-semibold">{formatBdt(w.amount)}</Td>
+                    <Td>
+                      <p className="font-medium">
+                        {METHOD_NAME[w.method]}: {w.account_number}
+                        <CopyText text={w.account_number} />
+                      </p>
+                      <p className="text-xs text-gray-500">{w.account_name}</p>
+                      {w.method === "bank" && (
+                        <p className="text-xs text-gray-500">
+                          {w.bank_name}, {w.branch_name}
+                          {w.routing_number ? ` · Routing ${w.routing_number}` : ""}
+                        </p>
+                      )}
+                    </Td>
+                    <Td>
+                      <StatusBadge status={w.status} />
+                      {w.reference && <p className="mt-1 text-xs text-gray-500">Ref: {w.reference}</p>}
+                      {w.reject_reason && <p className="mt-1 text-xs text-red-600">{w.reject_reason}</p>}
+                    </Td>
+                    <Td>
+                      <span className={open && ageHours >= 2 ? "font-semibold text-red-600" : undefined}>
+                        {timeAgo(w.requested_at)}
+                      </span>
+                      <p className="text-xs text-gray-400">{formatDateTime(w.requested_at)}</p>
+                    </Td>
+                    <Td className="text-right">
+                      {open && (
+                        <div className="flex justify-end gap-2">
+                          {w.status === "requested" && (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              loading={processing.isPending && processing.variables === w.id}
+                              onClick={() => processing.mutate(w.id)}
+                            >
+                              Start
+                            </Button>
+                          )}
+                          <Button size="sm" onClick={() => setPaying(w)}>
+                            Mark paid
+                          </Button>
+                          <Button size="sm" variant="danger" onClick={() => setRejecting(w)}>
+                            Reject
+                          </Button>
+                        </div>
+                      )}
+                    </Td>
+                  </Tr>
+                );
+              })}
+            </tbody>
+          </Table>
+          <Pagination offset={offset} limit={PAGE_SIZE} total={data.total} onChange={setOffset} />
+        </>
+      )}
+      {paying && (
+        <Modal
+          open
+          title={`Mark ${formatBdt(paying.amount)} as paid`}
+          description={`Only after the money has been sent to ${METHOD_NAME[paying.method]} ${paying.account_number} (${paying.account_name}). The seller gets a notification and an SMS with this reference.`}
+          onClose={() => setPaying(null)}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setPaying(null)}>
+                Cancel
+              </Button>
+              <Button
+                loading={paid.isPending}
+                disabled={reference.trim().length < 3}
+                onClick={() => paid.mutate({ id: paying.id, reference: reference.trim(), note: note.trim() })}
+              >
+                Mark paid
+              </Button>
+            </>
+          }
+        >
+          <div className="flex flex-col gap-3">
+            <Field label="Transaction ID / bank reference">
+              <Input value={reference} onChange={(e) => setReference(e.target.value)} />
+            </Field>
+            <Field label="Internal note (optional)">
+              <Input value={note} onChange={(e) => setNote(e.target.value)} />
+            </Field>
+          </div>
+        </Modal>
+      )}
+      {rejecting && (
+        <ConfirmModal
+          open
+          title={`Reject ${formatBdt(rejecting.amount)} request`}
+          description="The money stays in the seller's balance. The seller sees this reason."
+          confirmLabel="Reject"
+          tone="danger"
+          note={{ label: "Reason", required: true, placeholder: "e.g. The bKash number doesn't match the account name" }}
+          loading={reject.isPending}
+          onClose={() => setRejecting(null)}
+          onConfirm={(reason) => reject.mutate({ id: rejecting.id, reason })}
+        />
+      )}
+    </Card>
+  );
+}
+
 export function Delivery() {
   const [tab, setTab] = useState<Tab>("attention");
   const config = useAdminQuery<Config>("delivery-config", "/delivery/config");
@@ -528,7 +767,7 @@ export function Delivery() {
     <>
       <PageHeader
         title="Delivery (Pathao)"
-        description="Courier bookings, seller pickup stores and seller payouts."
+        description="Courier bookings, seller pickup stores, withdrawal requests and seller balances."
         actions={
           <Button variant="secondary" size="sm" loading={sync.isPending} onClick={() => sync.mutate(undefined)}>
             Sync Pathao locations
@@ -555,13 +794,15 @@ export function Delivery() {
             { value: "attention", label: "Needs attention" },
             { value: "shipments", label: "All shipments" },
             { value: "stores", label: "Pickup stores" },
-            { value: "ledger", label: "Seller payouts" },
+            { value: "withdrawals", label: "Withdrawals" },
+            { value: "ledger", label: "Seller balances" },
           ]}
         />
       </div>
       {tab === "attention" && <ShipmentsTable key="attention" attention />}
       {tab === "shipments" && <ShipmentsTable key="all" attention={false} />}
       {tab === "stores" && <PickupStores />}
+      {tab === "withdrawals" && <Withdrawals />}
       {tab === "ledger" && <Ledger />}
       <p className="mt-4 text-xs text-gray-400">Times shown in local time · {formatDateTime(new Date().toISOString())}</p>
     </>

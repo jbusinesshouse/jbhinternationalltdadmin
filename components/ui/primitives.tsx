@@ -104,6 +104,8 @@ const STATUS_TONES: Record<string, Tone> = {
   live: "green",
   clear: "green",
   pending: "yellow",
+  requested: "yellow",
+  paid: "green",
   open: "yellow",
   processing: "blue",
   shipped: "purple",
