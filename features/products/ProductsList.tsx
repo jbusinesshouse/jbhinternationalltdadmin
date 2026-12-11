@@ -7,6 +7,7 @@ import { FilterBar, SearchInput } from "@/components/ui/Filters";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Pagination } from "@/components/ui/Pagination";
 import {
+  Busy,
   Card,
   EmptyState,
   ErrorState,
@@ -32,7 +33,7 @@ export function ProductsList() {
   const search = useDebounced(q);
 
   const catalog = useAdminQuery<Catalog>("catalog", "/catalog");
-  const { data, error, isPending, refetch } = useAdminQuery<Paged<"products", ProductRow>>(
+  const { data, error, isPending, isPlaceholderData, refetch } = useAdminQuery<Paged<"products", ProductRow>>(
     "products",
     "/products",
     { q: search, status, categoryId, sellerId, limit: PAGE_SIZE, offset }
@@ -89,52 +90,54 @@ export function ProductsList() {
           )}
         </FilterBar>
 
-        {isPending ? (
-          <Spinner />
-        ) : error ? (
-          <ErrorState error={error} onRetry={() => void refetch()} />
-        ) : !data.products.length ? (
-          <EmptyState title="No products match these filters" />
-        ) : (
-          <Table>
-            <thead>
-              <tr>
-                <Th>Product</Th>
-                <Th>Seller</Th>
-                <Th>Category</Th>
-                <Th>Price</Th>
-                <Th>MOQ</Th>
-                <Th>Status</Th>
-                <Th>Listed</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.products.map((p) => (
-                <Tr key={p.id} onClick={() => router.push(`/products/${p.id}`)}>
-                  <Td>
-                    <div className="flex items-center gap-3">
-                      <Thumb src={p.image_url} />
-                      <span className="max-w-64 truncate font-medium text-foreground">{p.name}</span>
-                    </div>
-                  </Td>
-                  <Td>
-                    <span className="block max-w-40 truncate">{displayName(p.seller)}</span>
-                    {p.seller?.store_type && (
-                      <span className="text-xs capitalize text-muted">{p.seller.store_type}</span>
-                    )}
-                  </Td>
-                  <Td className="text-xs">{p.category_name ?? "—"}</Td>
-                  <Td className="font-medium tabular-nums text-foreground">{formatBdt(p.price)}</Td>
-                  <Td className="tabular-nums">{p.moq ?? "—"}</Td>
-                  <Td>
-                    <StatusBadge status={p.is_deleted ? "deleted" : p.status} />
-                  </Td>
-                  <Td className="text-xs tabular-nums text-muted-soft">{formatDate(p.created_at)}</Td>
-                </Tr>
-              ))}
-            </tbody>
-          </Table>
-        )}
+        <Busy active={isPlaceholderData}>
+          {isPending ? (
+            <Spinner />
+          ) : error ? (
+            <ErrorState error={error} onRetry={() => void refetch()} />
+          ) : !data.products.length ? (
+            <EmptyState title="No products match these filters" />
+          ) : (
+            <Table>
+              <thead>
+                <tr>
+                  <Th>Product</Th>
+                  <Th>Seller</Th>
+                  <Th>Category</Th>
+                  <Th>Price</Th>
+                  <Th>MOQ</Th>
+                  <Th>Status</Th>
+                  <Th>Listed</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.products.map((p) => (
+                  <Tr key={p.id} onClick={() => router.push(`/products/${p.id}`)}>
+                    <Td>
+                      <div className="flex items-center gap-3">
+                        <Thumb src={p.image_url} />
+                        <span className="max-w-64 truncate font-medium text-foreground">{p.name}</span>
+                      </div>
+                    </Td>
+                    <Td>
+                      <span className="block max-w-40 truncate">{displayName(p.seller)}</span>
+                      {p.seller?.store_type && (
+                        <span className="text-xs capitalize text-muted">{p.seller.store_type}</span>
+                      )}
+                    </Td>
+                    <Td className="text-xs">{p.category_name ?? "—"}</Td>
+                    <Td className="font-medium tabular-nums text-foreground">{formatBdt(p.price)}</Td>
+                    <Td className="tabular-nums">{p.moq ?? "—"}</Td>
+                    <Td>
+                      <StatusBadge status={p.is_deleted ? "deleted" : p.status} />
+                    </Td>
+                    <Td className="text-xs tabular-nums text-muted-soft">{formatDate(p.created_at)}</Td>
+                  </Tr>
+                ))}
+              </tbody>
+            </Table>
+          )}
+        </Busy>
         {data && (
           <Pagination offset={offset} limit={PAGE_SIZE} total={data.total} onChange={setOffset} />
         )}

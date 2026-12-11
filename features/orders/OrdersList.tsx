@@ -7,6 +7,7 @@ import { FilterBar, SearchInput } from "@/components/ui/Filters";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Pagination } from "@/components/ui/Pagination";
 import {
+  Busy,
   Card,
   EmptyState,
   ErrorState,
@@ -59,7 +60,7 @@ export function OrdersList() {
   const overview = useOverview();
   const counts = overview.data?.stats.orders.byStatus;
 
-  const { data, error, isPending, refetch } = useAdminQuery<Paged<"orders", OrderRow>>(
+  const { data, error, isPending, isPlaceholderData, refetch } = useAdminQuery<Paged<"orders", OrderRow>>(
     "orders",
     "/orders",
     { status, q: search, sellerId, buyerId, limit: PAGE_SIZE, offset }
@@ -102,59 +103,61 @@ export function OrdersList() {
           )}
         </FilterBar>
 
-        {isPending ? (
-          <Spinner />
-        ) : error ? (
-          <ErrorState error={error} onRetry={() => void refetch()} />
-        ) : !data.orders.length ? (
-          <EmptyState title="No orders match these filters" />
-        ) : (
-          <Table>
-            <thead>
-              <tr>
-                <Th>Order</Th>
-                <Th>Product</Th>
-                <Th>Buyer</Th>
-                <Th>Seller</Th>
-                <Th>Total</Th>
-                <Th>Delivery</Th>
-                <Th>Status</Th>
-                <Th>Placed</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.orders.map((o) => (
-                <Tr key={o.id} onClick={() => router.push(`/orders/${o.id}`)}>
-                  <Td className="font-mono text-xs tabular-nums text-muted">#{shortId(o.id)}</Td>
-                  <Td className="max-w-56 truncate font-medium text-foreground">{o.product_name ?? "—"}</Td>
-                  <Td>
-                    <span className="block">{o.full_name ?? "—"}</span>
-                    <span className="text-xs text-muted-soft">{o.phone}</span>
-                  </Td>
-                  <Td className="max-w-40 truncate">{o.seller ? displayName(o.seller) : "—"}</Td>
-                  <Td className="tabular-nums">
-                    <span className="block font-medium text-foreground">{formatBdt(o.grand_total ?? o.total)}</span>
-                    {Number(o.delivery_fee) > 0 && (
-                      <span className="text-[11px] text-muted-soft">incl. {formatBdt(o.delivery_fee)} delivery</span>
-                    )}
-                  </Td>
-                  <Td>
-                    <DeliveryCell o={o} />
-                  </Td>
-                  <Td>
-                    <StatusBadge status={o.status} />
-                    {o.cancelled_by && (
-                      <span className="ml-1.5 text-xs text-muted-soft">by {o.cancelled_by}</span>
-                    )}
-                  </Td>
-                  <Td className="whitespace-nowrap text-xs tabular-nums text-muted-soft">
-                    {formatDateTime(o.created_at)}
-                  </Td>
-                </Tr>
-              ))}
-            </tbody>
-          </Table>
-        )}
+        <Busy active={isPlaceholderData}>
+          {isPending ? (
+            <Spinner />
+          ) : error ? (
+            <ErrorState error={error} onRetry={() => void refetch()} />
+          ) : !data.orders.length ? (
+            <EmptyState title="No orders match these filters" />
+          ) : (
+            <Table>
+              <thead>
+                <tr>
+                  <Th>Order</Th>
+                  <Th>Product</Th>
+                  <Th>Buyer</Th>
+                  <Th>Seller</Th>
+                  <Th>Total</Th>
+                  <Th>Delivery</Th>
+                  <Th>Status</Th>
+                  <Th>Placed</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.orders.map((o) => (
+                  <Tr key={o.id} onClick={() => router.push(`/orders/${o.id}`)}>
+                    <Td className="font-mono text-xs tabular-nums text-muted">#{shortId(o.id)}</Td>
+                    <Td className="max-w-56 truncate font-medium text-foreground">{o.product_name ?? "—"}</Td>
+                    <Td>
+                      <span className="block">{o.full_name ?? "—"}</span>
+                      <span className="text-xs text-muted-soft">{o.phone}</span>
+                    </Td>
+                    <Td className="max-w-40 truncate">{o.seller ? displayName(o.seller) : "—"}</Td>
+                    <Td className="tabular-nums">
+                      <span className="block font-medium text-foreground">{formatBdt(o.grand_total ?? o.total)}</span>
+                      {Number(o.delivery_fee) > 0 && (
+                        <span className="text-[11px] text-muted-soft">incl. {formatBdt(o.delivery_fee)} delivery</span>
+                      )}
+                    </Td>
+                    <Td>
+                      <DeliveryCell o={o} />
+                    </Td>
+                    <Td>
+                      <StatusBadge status={o.status} />
+                      {o.cancelled_by && (
+                        <span className="ml-1.5 text-xs text-muted-soft">by {o.cancelled_by}</span>
+                      )}
+                    </Td>
+                    <Td className="whitespace-nowrap text-xs tabular-nums text-muted-soft">
+                      {formatDateTime(o.created_at)}
+                    </Td>
+                  </Tr>
+                ))}
+              </tbody>
+            </Table>
+          )}
+        </Busy>
         {data && (
           <Pagination offset={offset} limit={PAGE_SIZE} total={data.total} onChange={setOffset} />
         )}

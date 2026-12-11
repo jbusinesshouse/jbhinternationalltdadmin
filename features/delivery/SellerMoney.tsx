@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
-import { Badge, Card, EmptyState, ErrorState, KeyValue, Spinner, StatusBadge } from "@/components/ui/primitives";
+import { Badge, Busy, Card, EmptyState, ErrorState, KeyValue, Spinner, StatusBadge } from "@/components/ui/primitives";
 import { Table, Td, Th, Tr } from "@/components/ui/Table";
 import { formatBdt, formatDateTime, shortId, timeAgo } from "@/lib/format";
 import { useAdminQuery } from "@/lib/hooks";
@@ -120,7 +120,7 @@ const STATUS_LABEL: Record<LedgerEntry["status"], [string, "yellow" | "green" | 
 /** Every sale and payout behind a seller's balance. */
 export function LedgerHistory({ sellerId }: { sellerId: string }) {
   const [offset, setOffset] = useState(0);
-  const { data, error, isPending, refetch } = useAdminQuery<LedgerResponse>(
+  const { data, error, isPending, isPlaceholderData, refetch } = useAdminQuery<LedgerResponse>(
     "ledger",
     `/delivery/ledger/${sellerId}`,
     { limit: 20, offset }
@@ -131,6 +131,7 @@ export function LedgerHistory({ sellerId }: { sellerId: string }) {
 
   return (
     <>
+      <Busy active={isPlaceholderData}>
       <Table>
         <thead>
           <tr>
@@ -174,6 +175,7 @@ export function LedgerHistory({ sellerId }: { sellerId: string }) {
           })}
         </tbody>
       </Table>
+      </Busy>
       <Pagination offset={offset} limit={20} total={data.total} onChange={setOffset} />
     </>
   );

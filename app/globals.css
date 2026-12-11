@@ -266,3 +266,10 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Top "working" bar (components/ui/ActivityBar). */
+@keyframes activity-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+.activity-bar { animation: activity-slide 1.1s ease-in-out infinite; }

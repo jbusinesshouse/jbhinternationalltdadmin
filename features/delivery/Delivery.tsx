@@ -8,6 +8,7 @@ import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Pagination } from "@/components/ui/Pagination";
 import {
+  Busy,
   Badge,
   Button,
   Card,
@@ -215,7 +216,7 @@ export function ShipmentActions({ s, invalidate = [] }: { s: Shipment; invalidat
 function ShipmentsTable({ attention }: { attention: boolean }) {
   const [offset, setOffset] = useState(0);
   const [q, setQ] = useState("");
-  const { data, error, isPending, refetch } = useAdminQuery<{ shipments: Shipment[]; total: number }>(
+  const { data, error, isPending, isPlaceholderData, refetch } = useAdminQuery<{ shipments: Shipment[]; total: number }>(
     "shipments",
     "/delivery/shipments",
     { attention: attention ? "true" : undefined, q, limit: PAGE_SIZE, offset },
@@ -235,73 +236,75 @@ function ShipmentsTable({ attention }: { attention: boolean }) {
           className="max-w-sm"
         />
       </div>
-      {isPending ? (
-        <Spinner />
-      ) : error ? (
-        <ErrorState error={error} onRetry={() => void refetch()} />
-      ) : !data?.shipments.length ? (
-        <EmptyState title={attention ? "Nothing needs attention" : "No shipments yet"} />
-      ) : (
-        <>
-          <Table>
-            <thead>
-              <tr>
-                <Th>Parcel</Th>
-                <Th>Seller → buyer</Th>
-                <Th>Status</Th>
-                <Th>COD / fees</Th>
-                <Th>Issue</Th>
-                <Th className="text-right">Actions</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.shipments.map((s) => (
-                <Tr key={s.id}>
-                  <Td>
-                    <p className="font-mono text-xs font-semibold">{s.merchant_order_id}</p>
-                    <p className="text-xs text-gray-500">{s.consignment_id ?? "no consignment"}</p>
-                    <Link href={`/orders/${s.order_id}`} className="text-xs text-primary hover:underline">
-                      Order #{shortId(s.order_id)}
-                    </Link>
-                  </Td>
-                  <Td className="max-w-56 text-xs">
-                    <Link href={`/users/${s.seller_id}`} className="block truncate font-medium hover:text-primary">
-                      {s.seller ? displayName(s.seller) : shortId(s.seller_id)}
-                    </Link>
-                    {s.seller?.phone && <p className="text-gray-500">{s.seller.phone}</p>}
-                    {s.buyer && (
-                      <p className="mt-1 truncate text-gray-600">
-                        → {s.buyer.full_name ?? "—"}
-                        {s.buyer.phone ? ` · ${s.buyer.phone}` : ""}
-                        {s.buyer.city ? ` · ${s.buyer.city}` : ""}
+      <Busy active={isPlaceholderData}>
+        {isPending ? (
+          <Spinner />
+        ) : error ? (
+          <ErrorState error={error} onRetry={() => void refetch()} />
+        ) : !data?.shipments.length ? (
+          <EmptyState title={attention ? "Nothing needs attention" : "No shipments yet"} />
+        ) : (
+          <>
+            <Table>
+              <thead>
+                <tr>
+                  <Th>Parcel</Th>
+                  <Th>Seller → buyer</Th>
+                  <Th>Status</Th>
+                  <Th>COD / fees</Th>
+                  <Th>Issue</Th>
+                  <Th className="text-right">Actions</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.shipments.map((s) => (
+                  <Tr key={s.id}>
+                    <Td>
+                      <p className="font-mono text-xs font-semibold">{s.merchant_order_id}</p>
+                      <p className="text-xs text-gray-500">{s.consignment_id ?? "no consignment"}</p>
+                      <Link href={`/orders/${s.order_id}`} className="text-xs text-primary hover:underline">
+                        Order #{shortId(s.order_id)}
+                      </Link>
+                    </Td>
+                    <Td className="max-w-56 text-xs">
+                      <Link href={`/users/${s.seller_id}`} className="block truncate font-medium hover:text-primary">
+                        {s.seller ? displayName(s.seller) : shortId(s.seller_id)}
+                      </Link>
+                      {s.seller?.phone && <p className="text-gray-500">{s.seller.phone}</p>}
+                      {s.buyer && (
+                        <p className="mt-1 truncate text-gray-600">
+                          → {s.buyer.full_name ?? "—"}
+                          {s.buyer.phone ? ` · ${s.buyer.phone}` : ""}
+                          {s.buyer.city ? ` · ${s.buyer.city}` : ""}
+                        </p>
+                      )}
+                    </Td>
+                    <Td>
+                      <ShipmentStatus status={s.status} />
+                      {s.pathao_status && <p className="mt-1 text-xs text-gray-500">{s.pathao_status}</p>}
+                      <p className="text-[11px] text-gray-400">{timeAgo(s.updated_at)}</p>
+                    </Td>
+                    <Td className="text-xs">
+                      <p>COD {formatBdt(s.amount_to_collect)}</p>
+                      <p className="text-gray-500">
+                        Buyer fee {formatBdt(s.delivery_fee_quoted)} · Pathao {s.delivery_fee_charged != null ? formatBdt(s.delivery_fee_charged) : "—"}
                       </p>
-                    )}
-                  </Td>
-                  <Td>
-                    <ShipmentStatus status={s.status} />
-                    {s.pathao_status && <p className="mt-1 text-xs text-gray-500">{s.pathao_status}</p>}
-                    <p className="text-[11px] text-gray-400">{timeAgo(s.updated_at)}</p>
-                  </Td>
-                  <Td className="text-xs">
-                    <p>COD {formatBdt(s.amount_to_collect)}</p>
-                    <p className="text-gray-500">
-                      Buyer fee {formatBdt(s.delivery_fee_quoted)} · Pathao {s.delivery_fee_charged != null ? formatBdt(s.delivery_fee_charged) : "—"}
-                    </p>
-                    <p className="text-gray-500">{s.item_weight_kg} kg{s.settled_at ? " · settled" : ""}</p>
-                  </Td>
-                  <Td className="max-w-72 text-xs text-gray-700">
-                    {s.attention_reason ?? s.last_error ?? "—"}
-                  </Td>
-                  <Td className="text-right">
-                    <ShipmentActions s={s} />
-                  </Td>
-                </Tr>
-              ))}
-            </tbody>
-          </Table>
-          <Pagination offset={offset} limit={PAGE_SIZE} total={data.total} onChange={setOffset} />
-        </>
-      )}
+                      <p className="text-gray-500">{s.item_weight_kg} kg{s.settled_at ? " · settled" : ""}</p>
+                    </Td>
+                    <Td className="max-w-72 text-xs text-gray-700">
+                      {s.attention_reason ?? s.last_error ?? "—"}
+                    </Td>
+                    <Td className="text-right">
+                      <ShipmentActions s={s} />
+                    </Td>
+                  </Tr>
+                ))}
+              </tbody>
+            </Table>
+            <Pagination offset={offset} limit={PAGE_SIZE} total={data.total} onChange={setOffset} />
+          </>
+        )}
+      </Busy>
     </Card>
   );
 }
@@ -310,7 +313,7 @@ function PickupStores() {
   const [status, setStatus] = useState("not_ready");
   const [offset, setOffset] = useState(0);
   const [pending, setPending] = useState<{ store: PickupStore; action: "approve" | "reject" | "disable" | "reopen" } | null>(null);
-  const { data, error, isPending, refetch } = useAdminQuery<{ stores: PickupStore[]; total: number }>(
+  const { data, error, isPending, isPlaceholderData, refetch } = useAdminQuery<{ stores: PickupStore[]; total: number }>(
     "pickup-stores",
     "/delivery/pickup-stores",
     { status: status === "all" ? undefined : status, limit: PAGE_SIZE, offset }
@@ -341,66 +344,68 @@ function PickupStores() {
           ]}
         />
       </div>
-      {isPending ? (
-        <Spinner />
-      ) : error ? (
-        <ErrorState error={error} onRetry={() => void refetch()} />
-      ) : !data?.stores.length ? (
-        <EmptyState title="No pickup stores here" />
-      ) : (
-        <>
-          <ul className="divide-y divide-gray-100">
-            {data.stores.map((s) => (
-              <li key={s.id} className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-start">
-                <div className="min-w-0 flex-1 text-sm">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link href={`/users/${s.seller_id}`} className="font-medium hover:text-primary">
-                      {s.seller ? displayName(s.seller) : shortId(s.seller_id)}
-                    </Link>
-                    <StatusBadge status={s.status} />
-                    {s.seller?.store_type && <StatusBadge status={s.seller.store_type} />}
-                  </div>
-                  <p className="mt-1 text-gray-700">{s.address}</p>
-                  <p className="text-xs text-gray-500">
-                    {s.contact_name} · {s.contact_number} · city {s.city_id} / zone {s.zone_id} / area {s.area_id}
-                  </p>
-                  {s.pathao_store_id && (
+      <Busy active={isPlaceholderData}>
+        {isPending ? (
+          <Spinner />
+        ) : error ? (
+          <ErrorState error={error} onRetry={() => void refetch()} />
+        ) : !data?.stores.length ? (
+          <EmptyState title="No pickup stores here" />
+        ) : (
+          <>
+            <ul className="divide-y divide-gray-100">
+              {data.stores.map((s) => (
+                <li key={s.id} className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-start">
+                  <div className="min-w-0 flex-1 text-sm">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link href={`/users/${s.seller_id}`} className="font-medium hover:text-primary">
+                        {s.seller ? displayName(s.seller) : shortId(s.seller_id)}
+                      </Link>
+                      <StatusBadge status={s.status} />
+                      {s.seller?.store_type && <StatusBadge status={s.seller.store_type} />}
+                    </div>
+                    <p className="mt-1 text-gray-700">{s.address}</p>
                     <p className="text-xs text-gray-500">
-                      Pathao store #{s.pathao_store_id} ({s.pathao_store_name})
+                      {s.contact_name} · {s.contact_number} · city {s.city_id} / zone {s.zone_id} / area {s.area_id}
                     </p>
-                  )}
-                  {(s.last_error || s.admin_note) && (
-                    <p className="mt-1 text-xs text-red-600">{s.last_error ?? s.admin_note}</p>
-                  )}
-                </div>
-                <div className="flex shrink-0 flex-wrap justify-end gap-2">
-                  {["pending_review", "rejected", "failed"].includes(s.status) && (
-                    <Button size="sm" variant="success" onClick={() => setPending({ store: s, action: "approve" })}>
-                      Approve
-                    </Button>
-                  )}
-                  {["pending_review", "failed"].includes(s.status) && (
-                    <Button size="sm" variant="secondary" onClick={() => setPending({ store: s, action: "reject" })}>
-                      Reject
-                    </Button>
-                  )}
-                  {["active", "awaiting_pathao", "approved", "failed"].includes(s.status) && (
-                    <Button size="sm" variant="ghost" onClick={() => setPending({ store: s, action: "disable" })}>
-                      Disable
-                    </Button>
-                  )}
-                  {["disabled", "failed", "rejected", "active"].includes(s.status) && (
-                    <Button size="sm" variant="ghost" onClick={() => setPending({ store: s, action: "reopen" })}>
-                      Let seller edit
-                    </Button>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-          <Pagination offset={offset} limit={PAGE_SIZE} total={data.total} onChange={setOffset} />
-        </>
-      )}
+                    {s.pathao_store_id && (
+                      <p className="text-xs text-gray-500">
+                        Pathao store #{s.pathao_store_id} ({s.pathao_store_name})
+                      </p>
+                    )}
+                    {(s.last_error || s.admin_note) && (
+                      <p className="mt-1 text-xs text-red-600">{s.last_error ?? s.admin_note}</p>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                    {["pending_review", "rejected", "failed"].includes(s.status) && (
+                      <Button size="sm" variant="success" onClick={() => setPending({ store: s, action: "approve" })}>
+                        Approve
+                      </Button>
+                    )}
+                    {["pending_review", "failed"].includes(s.status) && (
+                      <Button size="sm" variant="secondary" onClick={() => setPending({ store: s, action: "reject" })}>
+                        Reject
+                      </Button>
+                    )}
+                    {["active", "awaiting_pathao", "approved", "failed"].includes(s.status) && (
+                      <Button size="sm" variant="ghost" onClick={() => setPending({ store: s, action: "disable" })}>
+                        Disable
+                      </Button>
+                    )}
+                    {["disabled", "failed", "rejected", "active"].includes(s.status) && (
+                      <Button size="sm" variant="ghost" onClick={() => setPending({ store: s, action: "reopen" })}>
+                        Let seller edit
+                      </Button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <Pagination offset={offset} limit={PAGE_SIZE} total={data.total} onChange={setOffset} />
+          </>
+        )}
+      </Busy>
       {pending && (
         <ConfirmModal
           open
@@ -432,7 +437,7 @@ function Ledger() {
   const [historyOf, setHistoryOf] = useState<Balance | null>(null);
   const [amount, setAmount] = useState("");
   const [reference, setReference] = useState("");
-  const { data, error, isPending, refetch } = useAdminQuery<{ balances: Balance[]; total: number }>(
+  const { data, error, isPending, isPlaceholderData, refetch } = useAdminQuery<{ balances: Balance[]; total: number }>(
     "ledger",
     "/delivery/ledger/balances",
     { limit: PAGE_SIZE, offset }
@@ -462,53 +467,55 @@ function Ledger() {
       bodyClassName="p-0"
       description="Sales become available once Pathao pays JBH (order.paid). Record a payout after sending money to the seller."
     >
-      {isPending ? (
-        <Spinner />
-      ) : error ? (
-        <ErrorState error={error} onRetry={() => void refetch()} />
-      ) : !data?.balances.length ? (
-        <EmptyState title="No seller balances yet" description="Entries appear when courier parcels are delivered." />
-      ) : (
-        <>
-          <Table>
-            <thead>
-              <tr>
-                <Th>Seller</Th>
-                <Th>Available</Th>
-                <Th>Awaiting Pathao</Th>
-                <Th>Paid out</Th>
-                <Th className="text-right" />
-              </tr>
-            </thead>
-            <tbody>
-              {data.balances.map((b) => (
-                <Tr key={b.seller_id}>
-                  <Td>
-                    <Link href={`/users/${b.seller_id}`} className="font-medium hover:text-primary">
-                      {b.seller ? displayName(b.seller) : shortId(b.seller_id)}
-                    </Link>
-                    <p className="text-xs text-gray-500">{b.seller?.phone}</p>
-                  </Td>
-                  <Td className="font-semibold">{formatBdt(b.available)}</Td>
-                  <Td>{formatBdt(b.awaiting_settlement)}</Td>
-                  <Td>{formatBdt(b.paid_out)}</Td>
-                  <Td className="text-right">
-                    <div className="flex justify-end gap-2">
-                      <Button size="sm" variant="secondary" onClick={() => setHistoryOf(b)}>
-                        History
-                      </Button>
-                      <Button size="sm" disabled={Number(b.available) <= 0} onClick={() => setPayTo(b)}>
-                        Record payout
-                      </Button>
-                    </div>
-                  </Td>
-                </Tr>
-              ))}
-            </tbody>
-          </Table>
-          <Pagination offset={offset} limit={PAGE_SIZE} total={data.total} onChange={setOffset} />
-        </>
-      )}
+      <Busy active={isPlaceholderData}>
+        {isPending ? (
+          <Spinner />
+        ) : error ? (
+          <ErrorState error={error} onRetry={() => void refetch()} />
+        ) : !data?.balances.length ? (
+          <EmptyState title="No seller balances yet" description="Entries appear when courier parcels are delivered." />
+        ) : (
+          <>
+            <Table>
+              <thead>
+                <tr>
+                  <Th>Seller</Th>
+                  <Th>Available</Th>
+                  <Th>Awaiting Pathao</Th>
+                  <Th>Paid out</Th>
+                  <Th className="text-right" />
+                </tr>
+              </thead>
+              <tbody>
+                {data.balances.map((b) => (
+                  <Tr key={b.seller_id}>
+                    <Td>
+                      <Link href={`/users/${b.seller_id}`} className="font-medium hover:text-primary">
+                        {b.seller ? displayName(b.seller) : shortId(b.seller_id)}
+                      </Link>
+                      <p className="text-xs text-gray-500">{b.seller?.phone}</p>
+                    </Td>
+                    <Td className="font-semibold">{formatBdt(b.available)}</Td>
+                    <Td>{formatBdt(b.awaiting_settlement)}</Td>
+                    <Td>{formatBdt(b.paid_out)}</Td>
+                    <Td className="text-right">
+                      <div className="flex justify-end gap-2">
+                        <Button size="sm" variant="secondary" onClick={() => setHistoryOf(b)}>
+                          History
+                        </Button>
+                        <Button size="sm" disabled={Number(b.available) <= 0} onClick={() => setPayTo(b)}>
+                          Record payout
+                        </Button>
+                      </div>
+                    </Td>
+                  </Tr>
+                ))}
+              </tbody>
+            </Table>
+            <Pagination offset={offset} limit={PAGE_SIZE} total={data.total} onChange={setOffset} />
+          </>
+        )}
+      </Busy>
       {payTo && (
         <Modal
           open
@@ -605,7 +612,7 @@ function Withdrawals() {
   const [rejecting, setRejecting] = useState<Withdrawal | null>(null);
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
-  const { data, error, isPending, refetch } = useAdminQuery<{ withdrawals: Withdrawal[]; total: number }>(
+  const { data, error, isPending, isPlaceholderData, refetch } = useAdminQuery<{ withdrawals: Withdrawal[]; total: number }>(
     "withdrawals",
     "/delivery/withdrawals",
     { status: filter, limit: PAGE_SIZE, offset },
@@ -657,92 +664,94 @@ function Withdrawals() {
           </Button>
         ))}
       </div>
-      {isPending ? (
-        <Spinner />
-      ) : error ? (
-        <ErrorState error={error} onRetry={() => void refetch()} />
-      ) : !data?.withdrawals.length ? (
-        <EmptyState title={filter === "open" ? "No open requests" : "Nothing here"} />
-      ) : (
-        <>
-          <Table>
-            <thead>
-              <tr>
-                <Th>Seller</Th>
-                <Th>Amount</Th>
-                <Th>Send to</Th>
-                <Th>Status</Th>
-                <Th>Requested</Th>
-                <Th className="text-right" />
-              </tr>
-            </thead>
-            <tbody>
-              {data.withdrawals.map((w) => {
-                const open = w.status === "requested" || w.status === "processing";
-                const ageHours = (Date.now() - new Date(w.requested_at).getTime()) / 3600_000;
-                return (
-                  <Tr key={w.id}>
-                    <Td>
-                      <Link href={`/users/${w.seller_id}`} className="font-medium hover:text-primary">
-                        {w.seller ? displayName(w.seller) : shortId(w.seller_id)}
-                      </Link>
-                      <p className="text-xs text-gray-500">{w.seller?.phone}</p>
-                    </Td>
-                    <Td className="font-semibold">{formatBdt(w.amount)}</Td>
-                    <Td>
-                      <p className="font-medium">
-                        {METHOD_NAME[w.method]}: {w.account_number}
-                        <CopyText text={w.account_number} />
-                      </p>
-                      <p className="text-xs text-gray-500">{w.account_name}</p>
-                      {w.method === "bank" && (
-                        <p className="text-xs text-gray-500">
-                          {w.bank_name}, {w.branch_name}
-                          {w.routing_number ? ` · Routing ${w.routing_number}` : ""}
+      <Busy active={isPlaceholderData}>
+        {isPending ? (
+          <Spinner />
+        ) : error ? (
+          <ErrorState error={error} onRetry={() => void refetch()} />
+        ) : !data?.withdrawals.length ? (
+          <EmptyState title={filter === "open" ? "No open requests" : "Nothing here"} />
+        ) : (
+          <>
+            <Table>
+              <thead>
+                <tr>
+                  <Th>Seller</Th>
+                  <Th>Amount</Th>
+                  <Th>Send to</Th>
+                  <Th>Status</Th>
+                  <Th>Requested</Th>
+                  <Th className="text-right" />
+                </tr>
+              </thead>
+              <tbody>
+                {data.withdrawals.map((w) => {
+                  const open = w.status === "requested" || w.status === "processing";
+                  const ageHours = (Date.now() - new Date(w.requested_at).getTime()) / 3600_000;
+                  return (
+                    <Tr key={w.id}>
+                      <Td>
+                        <Link href={`/users/${w.seller_id}`} className="font-medium hover:text-primary">
+                          {w.seller ? displayName(w.seller) : shortId(w.seller_id)}
+                        </Link>
+                        <p className="text-xs text-gray-500">{w.seller?.phone}</p>
+                      </Td>
+                      <Td className="font-semibold">{formatBdt(w.amount)}</Td>
+                      <Td>
+                        <p className="font-medium">
+                          {METHOD_NAME[w.method]}: {w.account_number}
+                          <CopyText text={w.account_number} />
                         </p>
-                      )}
-                    </Td>
-                    <Td>
-                      <StatusBadge status={w.status} />
-                      {w.reference && <p className="mt-1 text-xs text-gray-500">Ref: {w.reference}</p>}
-                      {w.reject_reason && <p className="mt-1 text-xs text-red-600">{w.reject_reason}</p>}
-                    </Td>
-                    <Td>
-                      <span className={open && ageHours >= 2 ? "font-semibold text-red-600" : undefined}>
-                        {timeAgo(w.requested_at)}
-                      </span>
-                      <p className="text-xs text-gray-400">{formatDateTime(w.requested_at)}</p>
-                    </Td>
-                    <Td className="text-right">
-                      {open && (
-                        <div className="flex justify-end gap-2">
-                          {w.status === "requested" && (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              loading={processing.isPending && processing.variables === w.id}
-                              onClick={() => processing.mutate(w.id)}
-                            >
-                              Start
+                        <p className="text-xs text-gray-500">{w.account_name}</p>
+                        {w.method === "bank" && (
+                          <p className="text-xs text-gray-500">
+                            {w.bank_name}, {w.branch_name}
+                            {w.routing_number ? ` · Routing ${w.routing_number}` : ""}
+                          </p>
+                        )}
+                      </Td>
+                      <Td>
+                        <StatusBadge status={w.status} />
+                        {w.reference && <p className="mt-1 text-xs text-gray-500">Ref: {w.reference}</p>}
+                        {w.reject_reason && <p className="mt-1 text-xs text-red-600">{w.reject_reason}</p>}
+                      </Td>
+                      <Td>
+                        <span className={open && ageHours >= 2 ? "font-semibold text-red-600" : undefined}>
+                          {timeAgo(w.requested_at)}
+                        </span>
+                        <p className="text-xs text-gray-400">{formatDateTime(w.requested_at)}</p>
+                      </Td>
+                      <Td className="text-right">
+                        {open && (
+                          <div className="flex justify-end gap-2">
+                            {w.status === "requested" && (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                loading={processing.isPending && processing.variables === w.id}
+                                onClick={() => processing.mutate(w.id)}
+                              >
+                                Start
+                              </Button>
+                            )}
+                            <Button size="sm" onClick={() => setPaying(w)}>
+                              Mark paid
                             </Button>
-                          )}
-                          <Button size="sm" onClick={() => setPaying(w)}>
-                            Mark paid
-                          </Button>
-                          <Button size="sm" variant="danger" onClick={() => setRejecting(w)}>
-                            Reject
-                          </Button>
-                        </div>
-                      )}
-                    </Td>
-                  </Tr>
-                );
-              })}
-            </tbody>
-          </Table>
-          <Pagination offset={offset} limit={PAGE_SIZE} total={data.total} onChange={setOffset} />
-        </>
-      )}
+                            <Button size="sm" variant="danger" onClick={() => setRejecting(w)}>
+                              Reject
+                            </Button>
+                          </div>
+                        )}
+                      </Td>
+                    </Tr>
+                  );
+                })}
+              </tbody>
+            </Table>
+            <Pagination offset={offset} limit={PAGE_SIZE} total={data.total} onChange={setOffset} />
+          </>
+        )}
+      </Busy>
       {paying && (
         <Modal
           open

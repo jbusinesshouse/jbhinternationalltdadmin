@@ -7,6 +7,7 @@ import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Pagination } from "@/components/ui/Pagination";
 import {
+  Busy,
   Avatar,
   Badge,
   Button,
@@ -213,7 +214,7 @@ export function Reports() {
   const [targetType, setTargetType] = useState("");
   const [offset, setOffset] = useState(0);
   const overview = useOverview();
-  const { data, error, isPending, refetch } = useAdminQuery<Paged<"reports", Report>>(
+  const { data, error, isPending, isPlaceholderData, refetch } = useAdminQuery<Paged<"reports", Report>>(
     "reports",
     "/reports",
     { status, targetType, limit: PAGE_SIZE, offset }
@@ -254,19 +255,21 @@ export function Reports() {
             <option value="user">Users only</option>
           </Select>
         </div>
-        {isPending ? (
-          <Spinner />
-        ) : error ? (
-          <ErrorState error={error} onRetry={() => void refetch()} />
-        ) : !data.reports.length ? (
-          <EmptyState title={status === "pending" ? "No open reports" : "No reports"} />
-        ) : (
-          <ul className="divide-y divide-gray-100">
-            {data.reports.map((r) => (
-              <ReportRow key={r.id} r={r} />
-            ))}
-          </ul>
-        )}
+        <Busy active={isPlaceholderData}>
+          {isPending ? (
+            <Spinner />
+          ) : error ? (
+            <ErrorState error={error} onRetry={() => void refetch()} />
+          ) : !data.reports.length ? (
+            <EmptyState title={status === "pending" ? "No open reports" : "No reports"} />
+          ) : (
+            <ul className="divide-y divide-gray-100">
+              {data.reports.map((r) => (
+                <ReportRow key={r.id} r={r} />
+              ))}
+            </ul>
+          )}
+        </Busy>
         {data && <Pagination offset={offset} limit={PAGE_SIZE} total={data.total} onChange={setOffset} />}
       </Card>
     </>

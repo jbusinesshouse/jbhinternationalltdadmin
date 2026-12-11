@@ -151,7 +151,7 @@ export function Card({
   return (
     <section
       className={cn(
-        "min-w-0 overflow-hidden rounded-2xl border border-border bg-surface shadow-card",
+        "min-w-0 scroll-mt-20 overflow-hidden rounded-2xl border border-border bg-surface shadow-card",
         className
       )}
     >
@@ -218,6 +218,28 @@ export function Spinner({ label = "Loading…" }: { label?: string }) {
     >
       <Loader2 className="size-4 animate-spin text-primary" aria-hidden />
       {label}
+    </div>
+  );
+}
+
+/**
+ * Keeps the old list on screen while the next page / filter / search loads,
+ * faded and with a spinner, so it's clear something is happening.
+ */
+export function Busy({ active, children }: { active: boolean; children: ReactNode }) {
+  return (
+    <div className="relative min-h-24" aria-busy={active}>
+      <div className={cn("transition-opacity duration-150", active && "pointer-events-none opacity-40")}>
+        {children}
+      </div>
+      {active && (
+        <div className="pointer-events-none absolute inset-x-0 top-4 z-10 flex justify-center" role="status">
+          <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3.5 py-1.5 text-xs font-semibold text-foreground shadow-[var(--shadow-md)]">
+            <Loader2 className="size-3.5 animate-spin text-primary" aria-hidden />
+            Loading…
+          </span>
+        </div>
+      )}
     </div>
   );
 }

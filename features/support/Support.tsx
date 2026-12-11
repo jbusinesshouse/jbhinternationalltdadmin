@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Pagination } from "@/components/ui/Pagination";
 import {
+  Busy,
   Avatar,
   Button,
   Card,
@@ -124,7 +125,7 @@ export function Support() {
   const [status, setStatus] = useState<StatusFilter>("open");
   const [offset, setOffset] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const { data, error, isPending, refetch } = useAdminQuery<Paged<"requests", SupportRequest>>(
+  const { data, error, isPending, isPlaceholderData, refetch } = useAdminQuery<Paged<"requests", SupportRequest>>(
     "support",
     "/support",
     { status, limit: PAGE_SIZE, offset }
@@ -156,44 +157,46 @@ export function Support() {
       </div>
       <div className="grid gap-4 lg:grid-cols-5">
         <Card className="lg:col-span-2" bodyClassName="p-0">
-          {isPending ? (
-            <Spinner />
-          ) : error ? (
-            <ErrorState error={error} onRetry={() => void refetch()} />
-          ) : !data.requests.length ? (
-            <EmptyState title="No tickets here" />
-          ) : (
-            <ul className="divide-y divide-gray-100">
-              {data.requests.map((t) => (
-                <li key={t.id}>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedId(t.id)}
-                    className={cn(
-                      "block w-full px-4 py-3 text-left transition hover:bg-surface-muted",
-                      selectedId === t.id && "bg-primary-soft/50"
-                    )}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={cn(
-                          "truncate text-sm",
-                          t.is_read ? "text-gray-700" : "font-semibold text-gray-900"
-                        )}
-                      >
-                        {!t.is_read && <span className="mr-1.5 inline-block size-2 rounded-full bg-primary" />}
-                        {t.subject}
-                      </span>
-                      <span className="shrink-0 text-[11px] text-gray-400">{timeAgo(t.created_at)}</span>
-                    </div>
-                    <p className="mt-0.5 truncate text-xs text-gray-500">
-                      {displayName(t.user)} · {t.message}
-                    </p>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <Busy active={isPlaceholderData}>
+            {isPending ? (
+              <Spinner />
+            ) : error ? (
+              <ErrorState error={error} onRetry={() => void refetch()} />
+            ) : !data.requests.length ? (
+              <EmptyState title="No tickets here" />
+            ) : (
+              <ul className="divide-y divide-gray-100">
+                {data.requests.map((t) => (
+                  <li key={t.id}>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedId(t.id)}
+                      className={cn(
+                        "block w-full px-4 py-3 text-left transition hover:bg-surface-muted",
+                        selectedId === t.id && "bg-primary-soft/50"
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={cn(
+                            "truncate text-sm",
+                            t.is_read ? "text-gray-700" : "font-semibold text-gray-900"
+                          )}
+                        >
+                          {!t.is_read && <span className="mr-1.5 inline-block size-2 rounded-full bg-primary" />}
+                          {t.subject}
+                        </span>
+                        <span className="shrink-0 text-[11px] text-gray-400">{timeAgo(t.created_at)}</span>
+                      </div>
+                      <p className="mt-0.5 truncate text-xs text-gray-500">
+                        {displayName(t.user)} · {t.message}
+                      </p>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Busy>
           {data && <Pagination offset={offset} limit={PAGE_SIZE} total={data.total} onChange={setOffset} />}
         </Card>
         <Card className="min-h-96 lg:col-span-3" bodyClassName="p-0 h-full">

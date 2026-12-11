@@ -7,6 +7,7 @@ import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Pagination } from "@/components/ui/Pagination";
 import {
+  Busy,
   Badge,
   Button,
   Card,
@@ -138,7 +139,7 @@ function Applications() {
   const [status, setStatus] = useState<ReviewStatus>("pending");
   const [offset, setOffset] = useState(0);
   const overview = useOverview();
-  const { data, error, isPending, refetch } = useAdminQuery<
+  const { data, error, isPending, isPlaceholderData, refetch } = useAdminQuery<
     Paged<"applications", ReferralApplication>
   >("referrals", "/referral/applications", { status, limit: PAGE_SIZE, offset });
 
@@ -154,19 +155,21 @@ function Applications() {
           pendingCount={overview.data?.pending.referralApplications}
         />
       </div>
-      {isPending ? (
-        <Spinner />
-      ) : error ? (
-        <ErrorState error={error} onRetry={() => void refetch()} />
-      ) : !data.applications.length ? (
-        <EmptyState title={status === "pending" ? "No applications waiting" : "No applications"} />
-      ) : (
-        <ul className="divide-y divide-gray-100">
-          {data.applications.map((a) => (
-            <ApplicationRow key={a.id} a={a} />
-          ))}
-        </ul>
-      )}
+      <Busy active={isPlaceholderData}>
+        {isPending ? (
+          <Spinner />
+        ) : error ? (
+          <ErrorState error={error} onRetry={() => void refetch()} />
+        ) : !data.applications.length ? (
+          <EmptyState title={status === "pending" ? "No applications waiting" : "No applications"} />
+        ) : (
+          <ul className="divide-y divide-gray-100">
+            {data.applications.map((a) => (
+              <ApplicationRow key={a.id} a={a} />
+            ))}
+          </ul>
+        )}
+      </Busy>
       {data && <Pagination offset={offset} limit={PAGE_SIZE} total={data.total} onChange={setOffset} />}
     </Card>
   );
@@ -174,7 +177,7 @@ function Applications() {
 
 function Creators() {
   const [createOpen, setCreateOpen] = useState(false);
-  const { data, error, isPending, refetch } = useAdminQuery<{ creators: ReferralCreator[] }>(
+  const { data, error, isPending, isPlaceholderData, refetch } = useAdminQuery<{ creators: ReferralCreator[] }>(
     "referrals",
     "/referral/creators"
   );
@@ -195,65 +198,67 @@ function Creators() {
         </Button>
       }
     >
-      {isPending ? (
-        <Spinner />
-      ) : error ? (
-        <ErrorState error={error} onRetry={() => void refetch()} />
-      ) : !data.creators.length ? (
-        <EmptyState title="No referral creators yet" />
-      ) : (
-        <Table>
-          <thead>
-            <tr>
-              <Th>Creator</Th>
-              <Th>Code</Th>
-              <Th>Linked user</Th>
-              <Th>Signups</Th>
-              <Th>Seller signups</Th>
-              <Th>Status</Th>
-              <Th>Since</Th>
-              <Th />
-            </tr>
-          </thead>
-          <tbody>
-            {[...data.creators]
-              .sort((a, b) => b.signups - a.signups)
-              .map((c) => (
-                <Tr key={c.id}>
-                  <Td className="font-medium text-gray-900">{c.name}</Td>
-                  <Td>
-                    <code className="rounded bg-gray-100 px-1.5 py-0.5 text-xs font-semibold">{c.code}</code>
-                  </Td>
-                  <Td>
-                    {c.user_id ? (
-                      <Link href={`/users/${c.user_id}`} className="hover:text-primary">
-                        {displayName(c.owner)}
-                      </Link>
-                    ) : (
-                      "—"
-                    )}
-                  </Td>
-                  <Td className="font-semibold">{formatNumber(c.signups)}</Td>
-                  <Td>{formatNumber(c.sellerSignups)}</Td>
-                  <Td>
-                    <StatusBadge status={c.active ? "active" : "inactive"} />
-                  </Td>
-                  <Td className="text-xs text-gray-500">{formatDate(c.created_at)}</Td>
-                  <Td className="text-right">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      loading={toggle.isPending && toggle.variables?.id === c.id}
-                      onClick={() => toggle.mutate({ id: c.id, active: !c.active })}
-                    >
-                      {c.active ? "Pause" : "Activate"}
-                    </Button>
-                  </Td>
-                </Tr>
-              ))}
-          </tbody>
-        </Table>
-      )}
+      <Busy active={isPlaceholderData}>
+        {isPending ? (
+          <Spinner />
+        ) : error ? (
+          <ErrorState error={error} onRetry={() => void refetch()} />
+        ) : !data.creators.length ? (
+          <EmptyState title="No referral creators yet" />
+        ) : (
+          <Table>
+            <thead>
+              <tr>
+                <Th>Creator</Th>
+                <Th>Code</Th>
+                <Th>Linked user</Th>
+                <Th>Signups</Th>
+                <Th>Seller signups</Th>
+                <Th>Status</Th>
+                <Th>Since</Th>
+                <Th />
+              </tr>
+            </thead>
+            <tbody>
+              {[...data.creators]
+                .sort((a, b) => b.signups - a.signups)
+                .map((c) => (
+                  <Tr key={c.id}>
+                    <Td className="font-medium text-gray-900">{c.name}</Td>
+                    <Td>
+                      <code className="rounded bg-gray-100 px-1.5 py-0.5 text-xs font-semibold">{c.code}</code>
+                    </Td>
+                    <Td>
+                      {c.user_id ? (
+                        <Link href={`/users/${c.user_id}`} className="hover:text-primary">
+                          {displayName(c.owner)}
+                        </Link>
+                      ) : (
+                        "—"
+                      )}
+                    </Td>
+                    <Td className="font-semibold">{formatNumber(c.signups)}</Td>
+                    <Td>{formatNumber(c.sellerSignups)}</Td>
+                    <Td>
+                      <StatusBadge status={c.active ? "active" : "inactive"} />
+                    </Td>
+                    <Td className="text-xs text-gray-500">{formatDate(c.created_at)}</Td>
+                    <Td className="text-right">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        loading={toggle.isPending && toggle.variables?.id === c.id}
+                        onClick={() => toggle.mutate({ id: c.id, active: !c.active })}
+                      >
+                        {c.active ? "Pause" : "Activate"}
+                      </Button>
+                    </Td>
+                  </Tr>
+                ))}
+            </tbody>
+          </Table>
+        )}
+      </Busy>
       <CreateCreatorModal open={createOpen} onClose={() => setCreateOpen(false)} />
     </Card>
   );

@@ -3,6 +3,7 @@
 import { Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
+  Busy,
   Avatar,
   Badge,
   EmptyState,
@@ -117,60 +118,62 @@ export function UserPicker({ selected, onChange, max = 200 }: Props) {
       </div>
 
       <div className="max-h-64 overflow-y-auto rounded-lg border border-border">
-        {results.isPending ? (
-          <Spinner label="Searching…" />
-        ) : !users.length ? (
-          <EmptyState
-            title={search ? "No users match" : "No users found"}
-            description="Try a store name, person name, or phone number."
-          />
-        ) : (
-          <ul className="divide-y divide-border">
-            {users.map((u) => {
-              const checked = selectedIds.has(u.id);
-              const disabled = !checked && selected.length >= max;
-              return (
-                <li key={u.id}>
-                  <button
-                    type="button"
-                    disabled={disabled}
-                    onClick={() => toggle(u)}
-                    className={cn(
-                      "flex w-full min-w-0 items-center gap-3 px-3 py-2.5 text-left transition",
-                      checked ? "bg-primary-soft/40" : "hover:bg-surface-muted/80",
-                      disabled && "cursor-not-allowed opacity-50"
-                    )}
-                  >
-                    <span
+        <Busy active={results.isPlaceholderData}>
+          {results.isPending ? (
+            <Spinner label="Searching…" />
+          ) : !users.length ? (
+            <EmptyState
+              title={search ? "No users match" : "No users found"}
+              description="Try a store name, person name, or phone number."
+            />
+          ) : (
+            <ul className="divide-y divide-border">
+              {users.map((u) => {
+                const checked = selectedIds.has(u.id);
+                const disabled = !checked && selected.length >= max;
+                return (
+                  <li key={u.id}>
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => toggle(u)}
                       className={cn(
-                        "flex size-4 shrink-0 items-center justify-center rounded border text-[10px]",
-                        checked
-                          ? "border-primary bg-primary text-white"
-                          : "border-border-strong bg-surface"
+                        "flex w-full min-w-0 items-center gap-3 px-3 py-2.5 text-left transition",
+                        checked ? "bg-primary-soft/40" : "hover:bg-surface-muted/80",
+                        disabled && "cursor-not-allowed opacity-50"
                       )}
-                      aria-hidden
                     >
-                      {checked ? "✓" : ""}
-                    </span>
-                    <Avatar src={u.avatar_url} name={displayName(u)} size={32} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-medium text-foreground">
-                        {displayName(u)}
-                      </span>
-                      <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
-                        {u.phone && <span className="tabular-nums">{u.phone}</span>}
-                        {u.store_type && <StatusBadge status={u.store_type} />}
-                        {u.status && u.status !== "active" && (
-                          <StatusBadge status={u.status} />
+                      <span
+                        className={cn(
+                          "flex size-4 shrink-0 items-center justify-center rounded border text-[10px]",
+                          checked
+                            ? "border-primary bg-primary text-white"
+                            : "border-border-strong bg-surface"
                         )}
+                        aria-hidden
+                      >
+                        {checked ? "✓" : ""}
                       </span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+                      <Avatar src={u.avatar_url} name={displayName(u)} size={32} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13px] font-medium text-foreground">
+                          {displayName(u)}
+                        </span>
+                        <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
+                          {u.phone && <span className="tabular-nums">{u.phone}</span>}
+                          {u.store_type && <StatusBadge status={u.store_type} />}
+                          {u.status && u.status !== "active" && (
+                            <StatusBadge status={u.status} />
+                          )}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Busy>
       </div>
 
       <div className="flex items-center justify-between gap-2 text-xs text-muted">

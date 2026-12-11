@@ -6,6 +6,7 @@ import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Pagination } from "@/components/ui/Pagination";
 import {
+  Busy,
   Avatar,
   Button,
   Card,
@@ -105,7 +106,7 @@ function Requests() {
   const [status, setStatus] = useState<ReviewStatus>("pending");
   const [offset, setOffset] = useState(0);
   const overview = useOverview();
-  const { data, error, isPending, refetch } = useAdminQuery<Paged<"requests", FeaturedRequest>>(
+  const { data, error, isPending, isPlaceholderData, refetch } = useAdminQuery<Paged<"requests", FeaturedRequest>>(
     "featured",
     "/featured-requests",
     { status, limit: PAGE_SIZE, offset }
@@ -123,19 +124,21 @@ function Requests() {
           pendingCount={overview.data?.pending.featuredRequests}
         />
       </div>
-      {isPending ? (
-        <Spinner />
-      ) : error ? (
-        <ErrorState error={error} onRetry={() => void refetch()} />
-      ) : !data.requests.length ? (
-        <EmptyState title={status === "pending" ? "No requests waiting" : "No requests"} />
-      ) : (
-        <ul className="divide-y divide-gray-100">
-          {data.requests.map((r) => (
-            <RequestRow key={r.id} r={r} />
-          ))}
-        </ul>
-      )}
+      <Busy active={isPlaceholderData}>
+        {isPending ? (
+          <Spinner />
+        ) : error ? (
+          <ErrorState error={error} onRetry={() => void refetch()} />
+        ) : !data.requests.length ? (
+          <EmptyState title={status === "pending" ? "No requests waiting" : "No requests"} />
+        ) : (
+          <ul className="divide-y divide-gray-100">
+            {data.requests.map((r) => (
+              <RequestRow key={r.id} r={r} />
+            ))}
+          </ul>
+        )}
+      </Busy>
       {data && <Pagination offset={offset} limit={PAGE_SIZE} total={data.total} onChange={setOffset} />}
     </Card>
   );
@@ -144,7 +147,7 @@ function Requests() {
 function Stores() {
   const [scope, setScope] = useState<"live" | "all">("live");
   const [ending, setEnding] = useState<FeaturedStore | null>(null);
-  const { data, error, isPending, refetch } = useAdminQuery<{ stores: FeaturedStore[] }>(
+  const { data, error, isPending, isPlaceholderData, refetch } = useAdminQuery<{ stores: FeaturedStore[] }>(
     "featured",
     "/featured-stores",
     { scope }
@@ -166,54 +169,56 @@ function Stores() {
           ]}
         />
       </div>
-      {isPending ? (
-        <Spinner />
-      ) : error ? (
-        <ErrorState error={error} onRetry={() => void refetch()} />
-      ) : !data.stores.length ? (
-        <EmptyState title="No featured stores" />
-      ) : (
-        <Table>
-          <thead>
-            <tr>
-              <Th>Store</Th>
-              <Th>Window</Th>
-              <Th>Status</Th>
-              <Th />
-            </tr>
-          </thead>
-          <tbody>
-            {data.stores.map((s) => {
-              const left = daysLeft(s.ends_at);
-              const live = s.is_active && left !== null && left > 0;
-              return (
-                <Tr key={`${s.seller_id}-${s.created_at}`}>
-                  <Td>
-                    <Link href={`/users/${s.seller_id}`} className="flex items-center gap-3 hover:text-primary">
-                      <Avatar src={s.seller?.avatar_url} name={displayName(s.seller)} />
-                      <span className="font-medium">{displayName(s.seller)}</span>
-                    </Link>
-                  </Td>
-                  <Td className="whitespace-nowrap text-xs">
-                    {formatDate(s.starts_at)} → {formatDate(s.ends_at)}
-                    {live && <span className="ml-1 text-gray-500">({left}d left)</span>}
-                  </Td>
-                  <Td>
-                    <StatusBadge status={live ? "live" : "ended"} />
-                  </Td>
-                  <Td className="text-right">
-                    {live && (
-                      <Button size="sm" variant="secondary" onClick={() => setEnding(s)}>
-                        End now
-                      </Button>
-                    )}
-                  </Td>
-                </Tr>
-              );
-            })}
-          </tbody>
-        </Table>
-      )}
+      <Busy active={isPlaceholderData}>
+        {isPending ? (
+          <Spinner />
+        ) : error ? (
+          <ErrorState error={error} onRetry={() => void refetch()} />
+        ) : !data.stores.length ? (
+          <EmptyState title="No featured stores" />
+        ) : (
+          <Table>
+            <thead>
+              <tr>
+                <Th>Store</Th>
+                <Th>Window</Th>
+                <Th>Status</Th>
+                <Th />
+              </tr>
+            </thead>
+            <tbody>
+              {data.stores.map((s) => {
+                const left = daysLeft(s.ends_at);
+                const live = s.is_active && left !== null && left > 0;
+                return (
+                  <Tr key={`${s.seller_id}-${s.created_at}`}>
+                    <Td>
+                      <Link href={`/users/${s.seller_id}`} className="flex items-center gap-3 hover:text-primary">
+                        <Avatar src={s.seller?.avatar_url} name={displayName(s.seller)} />
+                        <span className="font-medium">{displayName(s.seller)}</span>
+                      </Link>
+                    </Td>
+                    <Td className="whitespace-nowrap text-xs">
+                      {formatDate(s.starts_at)} → {formatDate(s.ends_at)}
+                      {live && <span className="ml-1 text-gray-500">({left}d left)</span>}
+                    </Td>
+                    <Td>
+                      <StatusBadge status={live ? "live" : "ended"} />
+                    </Td>
+                    <Td className="text-right">
+                      {live && (
+                        <Button size="sm" variant="secondary" onClick={() => setEnding(s)}>
+                          End now
+                        </Button>
+                      )}
+                    </Td>
+                  </Tr>
+                );
+              })}
+            </tbody>
+          </Table>
+        )}
+      </Busy>
       <ConfirmModal
         open={Boolean(ending)}
         title="End featured window?"

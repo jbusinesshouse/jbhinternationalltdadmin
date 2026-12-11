@@ -5,6 +5,7 @@ import { Ban, Gauge, RotateCcw, Send } from "lucide-react";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Pagination } from "@/components/ui/Pagination";
 import {
+  Busy,
   Badge,
   Button,
   Card,
@@ -200,7 +201,7 @@ function CampaignDetail({ id, quota, kind }: { id: string; quota: Quota; kind: K
                   : "Send next batch"}
             </Button>
             {c.failed_count > 0 && (
-              <Button variant="secondary" disabled={retry.isPending} onClick={() => retry.mutate(undefined)}>
+              <Button variant="secondary" loading={retry.isPending} onClick={() => retry.mutate(undefined)}>
                 <RotateCcw className="size-4" /> Retry {formatNumber(c.failed_count)} failed
               </Button>
             )}
@@ -219,7 +220,7 @@ function CampaignDetail({ id, quota, kind }: { id: string; quota: Quota; kind: K
         )}
         {c.status === "completed" && c.failed_count > 0 && (
           <div className="mt-4">
-            <Button variant="secondary" disabled={retry.isPending} onClick={() => retry.mutate(undefined)}>
+            <Button variant="secondary" loading={retry.isPending} onClick={() => retry.mutate(undefined)}>
               <RotateCcw className="size-4" /> Retry {formatNumber(c.failed_count)} failed
             </Button>
           </div>
@@ -241,6 +242,7 @@ function CampaignDetail({ id, quota, kind }: { id: string; quota: Quota; kind: K
           />
         }
       >
+        <Busy active={recipients.isPlaceholderData}>
         {recipients.isLoading && !recipients.data ? (
           <Spinner />
         ) : recipients.error ? (
@@ -278,6 +280,7 @@ function CampaignDetail({ id, quota, kind }: { id: string; quota: Quota; kind: K
             <Pagination offset={offset} limit={PAGE} total={recipients.data.total} onChange={setOffset} />
           </>
         )}
+        </Busy>
       </Card>
 
       <ConfirmModal

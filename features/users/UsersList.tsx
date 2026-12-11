@@ -7,6 +7,7 @@ import { FilterBar, SearchInput } from "@/components/ui/Filters";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Pagination } from "@/components/ui/Pagination";
 import {
+  Busy,
   Avatar,
   Button,
   Card,
@@ -38,7 +39,7 @@ export function UsersList() {
   const search = useDebounced(q);
   const overview = useOverview();
 
-  const { data, error, isPending, isFetching, refetch } = useAdminQuery<Paged<"users", Profile>>(
+  const { data, error, isPending, isPlaceholderData, isFetching, refetch } = useAdminQuery<Paged<"users", Profile>>(
     "users",
     "/users",
     { q: search, storeType, status, limit: PAGE_SIZE, offset }
@@ -116,68 +117,70 @@ export function UsersList() {
           {isFetching && !isPending && <span className="text-xs text-muted-soft">Updating…</span>}
         </FilterBar>
 
-        {isPending ? (
-          <Spinner />
-        ) : error ? (
-          <ErrorState error={error} onRetry={() => void refetch()} />
-        ) : !data.users.length ? (
-          <EmptyState title="No users match these filters" />
-        ) : (
-          <Table>
-            <thead>
-              <tr>
-                <Th>User</Th>
-                <Th>Phone</Th>
-                <Th>Type</Th>
-                <Th>Status</Th>
-                <Th>Location</Th>
-                <Th>Joined</Th>
-                <Th />
-              </tr>
-            </thead>
-            <tbody>
-              {data.users.map((u) => (
-                <Tr key={u.id} onClick={() => router.push(`/users/${u.id}`)}>
-                  <Td>
-                    <div className="flex items-center gap-3">
-                      <Avatar src={u.avatar_url} name={displayName(u)} />
-                      <div className="min-w-0">
-                        <p className="truncate font-medium text-foreground">{displayName(u)}</p>
-                        {u.store_name && u.full_name && (
-                          <p className="truncate text-xs text-muted">{u.full_name}</p>
-                        )}
+        <Busy active={isPlaceholderData}>
+          {isPending ? (
+            <Spinner />
+          ) : error ? (
+            <ErrorState error={error} onRetry={() => void refetch()} />
+          ) : !data.users.length ? (
+            <EmptyState title="No users match these filters" />
+          ) : (
+            <Table>
+              <thead>
+                <tr>
+                  <Th>User</Th>
+                  <Th>Phone</Th>
+                  <Th>Type</Th>
+                  <Th>Status</Th>
+                  <Th>Location</Th>
+                  <Th>Joined</Th>
+                  <Th />
+                </tr>
+              </thead>
+              <tbody>
+                {data.users.map((u) => (
+                  <Tr key={u.id} onClick={() => router.push(`/users/${u.id}`)}>
+                    <Td>
+                      <div className="flex items-center gap-3">
+                        <Avatar src={u.avatar_url} name={displayName(u)} />
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-foreground">{displayName(u)}</p>
+                          {u.store_name && u.full_name && (
+                            <p className="truncate text-xs text-muted">{u.full_name}</p>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  </Td>
-                  <Td className="tabular-nums">{u.phone ?? "—"}</Td>
-                  <Td>{u.store_type ? <StatusBadge status={u.store_type} /> : "—"}</Td>
-                  <Td>
-                    <StatusBadge status={u.status ?? "active"} />
-                  </Td>
-                  <Td className="text-xs">
-                    {[u.upazila, u.district].filter(Boolean).join(", ") || "—"}
-                  </Td>
-                  <Td className="text-xs tabular-nums text-muted-soft">{formatDate(u.created_at)}</Td>
-                  <Td className="text-right">
-                    {u.status === "restricted" && (
-                      <Button
-                        size="sm"
-                        variant="success"
-                        loading={activate.isPending && activate.variables === u.id}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          activate.mutate(u.id);
-                        }}
-                      >
-                        Activate
-                      </Button>
-                    )}
-                  </Td>
-                </Tr>
-              ))}
-            </tbody>
-          </Table>
-        )}
+                    </Td>
+                    <Td className="tabular-nums">{u.phone ?? "—"}</Td>
+                    <Td>{u.store_type ? <StatusBadge status={u.store_type} /> : "—"}</Td>
+                    <Td>
+                      <StatusBadge status={u.status ?? "active"} />
+                    </Td>
+                    <Td className="text-xs">
+                      {[u.upazila, u.district].filter(Boolean).join(", ") || "—"}
+                    </Td>
+                    <Td className="text-xs tabular-nums text-muted-soft">{formatDate(u.created_at)}</Td>
+                    <Td className="text-right">
+                      {u.status === "restricted" && (
+                        <Button
+                          size="sm"
+                          variant="success"
+                          loading={activate.isPending && activate.variables === u.id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            activate.mutate(u.id);
+                          }}
+                        >
+                          Activate
+                        </Button>
+                      )}
+                    </Td>
+                  </Tr>
+                ))}
+              </tbody>
+            </Table>
+          )}
+        </Busy>
         {data && (
           <Pagination offset={offset} limit={PAGE_SIZE} total={data.total} onChange={setOffset} />
         )}
