@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Modal } from "@/components/ui/Modal";
@@ -21,7 +22,8 @@ import { Table, Td, Th, Tr } from "@/components/ui/Table";
 import { Tabs } from "@/components/ui/Tabs";
 import { api } from "@/lib/api";
 import { displayName, formatBdt, formatDateTime, shortId, timeAgo } from "@/lib/format";
-import { PAGE_SIZE, useAdminMutation, useAdminQuery } from "@/lib/hooks";
+import { PAGE_SIZE, useAdminMutation, useAdminQuery, useOverview } from "@/lib/hooks";
+import { LedgerHistoryModal, MoneySummary } from "./SellerMoney";
 
 type Tab = "attention" | "shipments" | "stores" | "withdrawals" | "ledger";
 
@@ -45,6 +47,9 @@ type Shipment = {
   created_at: string;
   updated_at: string;
   settled_at: string | null;
+  /** Names (absent on older APIs). */
+  seller?: { id: string; full_name: string | null; store_name: string | null; phone: string | null } | null;
+  buyer?: { full_name: string | null; phone: string | null; city: string | null } | null;
 };
 
 type PickupStore = {
@@ -242,6 +247,7 @@ function ShipmentsTable({ attention }: { attention: boolean }) {
             <thead>
               <tr>
                 <Th>Parcel</Th>
+                <Th>Seller → buyer</Th>
                 <Th>Status</Th>
                 <Th>COD / fees</Th>
                 <Th>Issue</Th>
@@ -257,6 +263,19 @@ function ShipmentsTable({ attention }: { attention: boolean }) {
                     <Link href={`/orders/${s.order_id}`} className="text-xs text-primary hover:underline">
                       Order #{shortId(s.order_id)}
                     </Link>
+                  </Td>
+                  <Td className="max-w-56 text-xs">
+                    <Link href={`/users/${s.seller_id}`} className="block truncate font-medium hover:text-primary">
+                      {s.seller ? displayName(s.seller) : shortId(s.seller_id)}
+                    </Link>
+                    {s.seller?.phone && <p className="text-gray-500">{s.seller.phone}</p>}
+                    {s.buyer && (
+                      <p className="mt-1 truncate text-gray-600">
+                        → {s.buyer.full_name ?? "—"}
+                        {s.buyer.phone ? ` · ${s.buyer.phone}` : ""}
+                        {s.buyer.city ? ` · ${s.buyer.city}` : ""}
+                      </p>
+                    )}
                   </Td>
                   <Td>
                     <ShipmentStatus status={s.status} />
@@ -288,7 +307,7 @@ function ShipmentsTable({ attention }: { attention: boolean }) {
 }
 
 function PickupStores() {
-  const [status, setStatus] = useState("pending_review");
+  const [status, setStatus] = useState("not_ready");
   const [offset, setOffset] = useState(0);
   const [pending, setPending] = useState<{ store: PickupStore; action: "approve" | "reject" | "disable" | "reopen" } | null>(null);
   const { data, error, isPending, refetch } = useAdminQuery<{ stores: PickupStore[]; total: number }>(
@@ -312,6 +331,7 @@ function PickupStores() {
             setOffset(0);
           }}
           items={[
+            { value: "not_ready", label: "Not ready yet" },
             { value: "pending_review", label: "To review" },
             { value: "awaiting_pathao", label: "Waiting for Pathao" },
             { value: "active", label: "Active" },
@@ -409,6 +429,7 @@ function PickupStores() {
 function Ledger() {
   const [offset, setOffset] = useState(0);
   const [payTo, setPayTo] = useState<Balance | null>(null);
+  const [historyOf, setHistoryOf] = useState<Balance | null>(null);
   const [amount, setAmount] = useState("");
   const [reference, setReference] = useState("");
   const { data, error, isPending, refetch } = useAdminQuery<{ balances: Balance[]; total: number }>(
@@ -435,6 +456,8 @@ function Ledger() {
   const amountNum = Number(amount);
 
   return (
+    <>
+    <MoneySummary />
     <Card
       bodyClassName="p-0"
       description="Sales become available once Pathao pays JBH (order.paid). Record a payout after sending money to the seller."
@@ -470,9 +493,14 @@ function Ledger() {
                   <Td>{formatBdt(b.awaiting_settlement)}</Td>
                   <Td>{formatBdt(b.paid_out)}</Td>
                   <Td className="text-right">
-                    <Button size="sm" disabled={Number(b.available) <= 0} onClick={() => setPayTo(b)}>
-                      Record payout
-                    </Button>
+                    <div className="flex justify-end gap-2">
+                      <Button size="sm" variant="secondary" onClick={() => setHistoryOf(b)}>
+                        History
+                      </Button>
+                      <Button size="sm" disabled={Number(b.available) <= 0} onClick={() => setPayTo(b)}>
+                        Record payout
+                      </Button>
+                    </div>
                   </Td>
                 </Tr>
               ))}
@@ -512,7 +540,15 @@ function Ledger() {
           </div>
         </Modal>
       )}
+      {historyOf && (
+        <LedgerHistoryModal
+          sellerId={historyOf.seller_id}
+          name={historyOf.seller ? displayName(historyOf.seller) : shortId(historyOf.seller_id)}
+          onClose={() => setHistoryOf(null)}
+        />
+      )}
     </Card>
+    </>
   );
 }
 
@@ -755,8 +791,15 @@ function Withdrawals() {
   );
 }
 
+const TABS: Tab[] = ["attention", "shipments", "stores", "withdrawals", "ledger"];
+
 export function Delivery() {
-  const [tab, setTab] = useState<Tab>("attention");
+  const router = useRouter();
+  const params = useSearchParams();
+  const fromUrl = params.get("tab") as Tab | null;
+  const tab: Tab = fromUrl && TABS.includes(fromUrl) ? fromUrl : "attention";
+  const setTab = (next: Tab) => router.replace(`/delivery?tab=${next}`, { scroll: false });
+  const pending = useOverview().data?.pending;
   const config = useAdminQuery<Config>("delivery-config", "/delivery/config");
   const sync = useAdminMutation(() => api("/delivery/locations/sync", { method: "POST" }), {
     success: "Location sync queued",
@@ -791,11 +834,11 @@ export function Delivery() {
           value={tab}
           onChange={setTab}
           items={[
-            { value: "attention", label: "Needs attention" },
+            { value: "attention", label: "Needs attention", count: pending?.shipmentsAttention },
             { value: "shipments", label: "All shipments" },
-            { value: "stores", label: "Pickup stores" },
-            { value: "withdrawals", label: "Withdrawals" },
-            { value: "ledger", label: "Seller balances" },
+            { value: "stores", label: "Pickup stores", count: pending?.pickupStoresWaiting },
+            { value: "withdrawals", label: "Withdrawals", count: pending?.openWithdrawals },
+            { value: "ledger", label: "Money & balances" },
           ]}
         />
       </div>

@@ -19,6 +19,27 @@ import { Tabs } from "@/components/ui/Tabs";
 import { displayName, formatBdt, formatDateTime, shortId } from "@/lib/format";
 import { PAGE_SIZE, useAdminQuery, useDebounced, useOverview } from "@/lib/hooks";
 import type { OrderRow, Paged } from "@/lib/types";
+import { ShipmentStatus } from "@/features/delivery/Delivery";
+
+/** Courier state for one order row; manual orders are delivered by the seller. */
+function DeliveryCell({ o }: { o: OrderRow }) {
+  if (o.delivery_method !== "pathao") {
+    return <span className="text-xs text-muted-soft">Seller delivers</span>;
+  }
+  const s = o.shipment_status;
+  return (
+    <div className="space-y-0.5">
+      {s === "awaiting_seller" || !s ? (
+        <span className="text-xs text-amber-700">Waiting for seller</span>
+      ) : (
+        <ShipmentStatus status={s} />
+      )}
+      <p className="text-[11px] tabular-nums text-muted-soft">
+        Collect {formatBdt(o.cod_amount)}
+      </p>
+    </div>
+  );
+}
 
 const STATUSES = ["", "pending", "processing", "shipped", "completed", "hold", "cancelled"] as const;
 type StatusFilter = (typeof STATUSES)[number];
@@ -96,6 +117,7 @@ export function OrdersList() {
                 <Th>Buyer</Th>
                 <Th>Seller</Th>
                 <Th>Total</Th>
+                <Th>Delivery</Th>
                 <Th>Status</Th>
                 <Th>Placed</Th>
               </tr>
@@ -110,7 +132,15 @@ export function OrdersList() {
                     <span className="text-xs text-muted-soft">{o.phone}</span>
                   </Td>
                   <Td className="max-w-40 truncate">{o.seller ? displayName(o.seller) : "—"}</Td>
-                  <Td className="font-medium tabular-nums text-foreground">{formatBdt(o.total)}</Td>
+                  <Td className="tabular-nums">
+                    <span className="block font-medium text-foreground">{formatBdt(o.grand_total ?? o.total)}</span>
+                    {Number(o.delivery_fee) > 0 && (
+                      <span className="text-[11px] text-muted-soft">incl. {formatBdt(o.delivery_fee)} delivery</span>
+                    )}
+                  </Td>
+                  <Td>
+                    <DeliveryCell o={o} />
+                  </Td>
                   <Td>
                     <StatusBadge status={o.status} />
                     {o.cancelled_by && (

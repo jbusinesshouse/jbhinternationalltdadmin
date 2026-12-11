@@ -45,6 +45,13 @@ export type OrderRow = {
   total: number;
   product_name?: string | null;
   seller?: ProfileLite | null;
+  /** Courier fields (absent on older APIs). */
+  delivery_method?: "manual" | "pathao" | null;
+  delivery_fee?: number | string | null;
+  cod_amount?: number | string | null;
+  shipment_status?: string | null;
+  /** Items + delivery fee: what the buyer pays. */
+  grand_total?: number;
 };
 
 export type Paged<K extends string, T> = { [key in K]: T[] } & { total: number };
@@ -57,7 +64,14 @@ export type Overview = {
     referralApplications: number;
     reports: number;
     unreadSupport: number;
+    /** Delivery queues (0 on older APIs). */
+    openWithdrawals?: number;
+    shipmentsAttention?: number;
+    pickupStoresWaiting?: number;
   };
+  /** Oldest withdrawal request still waiting to be paid. */
+  oldestOpenWithdrawalAt?: string | null;
+  oldestOpenWithdrawalMinutes?: number;
   stats: {
     users: {
       total: number;

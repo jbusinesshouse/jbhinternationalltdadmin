@@ -199,12 +199,30 @@ export function OrderDetail({ id }: { id: string }) {
                 })}
                 <Tr>
                   <Td colSpan={7} className="text-right font-medium text-gray-900">
-                    Total
+                    {Number(courier.delivery_fee) > 0 ? "Items total" : "Total"}
                   </Td>
                   <Td className="text-right text-base font-semibold text-gray-900">
                     {formatBdt(order.total)}
                   </Td>
                 </Tr>
+                {Number(courier.delivery_fee) > 0 && (
+                  <>
+                    <Tr>
+                      <Td colSpan={7} className="text-right text-gray-600">
+                        Delivery fee (paid by buyer)
+                      </Td>
+                      <Td className="text-right">{formatBdt(courier.delivery_fee)}</Td>
+                    </Tr>
+                    <Tr>
+                      <Td colSpan={7} className="text-right font-medium text-gray-900">
+                        Buyer pays
+                      </Td>
+                      <Td className="text-right text-base font-semibold text-gray-900">
+                        {formatBdt(Number(order.total) + Number(courier.delivery_fee))}
+                      </Td>
+                    </Tr>
+                  </>
+                )}
               </tbody>
             </Table>
           </Card>

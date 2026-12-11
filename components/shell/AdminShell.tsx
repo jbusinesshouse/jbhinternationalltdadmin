@@ -53,7 +53,12 @@ const NAV: { section: string; items: NavItem[] }[] = [
       },
       { href: "/products", label: "Products", icon: Package },
       { href: "/orders", label: "Orders", icon: ShoppingCart },
-      { href: "/delivery", label: "Delivery", icon: Truck },
+      {
+        href: "/delivery",
+        label: "Delivery & payouts",
+        icon: Truck,
+        badge: (p) => (p.openWithdrawals ?? 0) + (p.shipmentsAttention ?? 0) + (p.pickupStoresWaiting ?? 0),
+      },
     ],
   },
   {

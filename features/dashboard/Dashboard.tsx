@@ -8,7 +8,10 @@ import {
   Megaphone,
   Package,
   Star,
+  MapPin,
   TriangleAlert,
+  Truck,
+  Wallet,
   UserCheck,
   Users,
   UsersRound,
@@ -37,6 +40,9 @@ const QUEUES: {
   href: string;
   icon: typeof Flag;
 }[] = [
+  { key: "openWithdrawals", label: "Withdrawals to pay", href: "/delivery?tab=withdrawals", icon: Wallet },
+  { key: "shipmentsAttention", label: "Parcels with problems", href: "/delivery?tab=attention", icon: Truck },
+  { key: "pickupStoresWaiting", label: "Pickup addresses not ready", href: "/delivery?tab=stores", icon: MapPin },
   {
     key: "wholesaleActivations",
     label: "Wholesale activations",
@@ -153,7 +159,14 @@ export function Dashboard() {
   if (isPending) return <Spinner />;
   if (error) return <ErrorState error={error} onRetry={() => void refetch()} />;
 
-  const { pending, stats } = data;
+  const { stats } = data;
+  const pending: Required<Overview["pending"]> = {
+    openWithdrawals: 0,
+    shipmentsAttention: 0,
+    pickupStoresWaiting: 0,
+    ...data.pending,
+  };
+  const oldestWaitMin = data.oldestOpenWithdrawalMinutes ?? 0;
   const orderTotal = Math.max(stats.orders.total, 1);
   const attentionItems = QUEUES.map((q) => ({ ...q, count: pending[q.key] })).filter(
     (q) => q.count > 0
@@ -168,6 +181,19 @@ export function Dashboard() {
       />
 
       <SmsBalanceBanner sms={data.sms} />
+
+      {oldestWaitMin > 120 && (
+        <Link
+          href="/delivery?tab=withdrawals"
+          className="mb-4 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 hover:bg-red-100"
+        >
+          <TriangleAlert className="size-4 shrink-0" aria-hidden />
+          <span>
+            <span className="font-semibold">A seller withdrawal has waited {Math.floor(oldestWaitMin / 60)}h {oldestWaitMin % 60}m.</span>{" "}
+            Sellers were promised payment within 2 hours. Open withdrawals →
+          </span>
+        </Link>
+      )}
 
       {/* Hero attention + metrics */}
       <div className="mb-5 grid min-w-0 gap-3 sm:mb-6 lg:mb-7 lg:grid-cols-12 lg:gap-4">

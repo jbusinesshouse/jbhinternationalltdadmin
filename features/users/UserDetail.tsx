@@ -35,6 +35,7 @@ import {
 import { useAdminMutation, useAdminQuery } from "@/lib/hooks";
 import type { OrderRow, Profile, Report } from "@/lib/types";
 import { useRouter } from "next/navigation";
+import { SellerMoneyCards } from "@/features/delivery/SellerMoney";
 
 type UserDetailResponse = {
   profile: Profile & { address: string | null };
@@ -322,6 +323,9 @@ export function UserDetail({ id }: { id: string }) {
         </div>
 
         <div className="space-y-6">
+          {(profile.store_type === "wholesale" || profile.store_type === "retail") && (
+            <SellerMoneyCards sellerId={id} />
+          )}
           <Card title="Login account">
             {account ? (
               <KeyValue
