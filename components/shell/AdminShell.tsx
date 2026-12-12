@@ -2,6 +2,7 @@
 
 import {
   Bell,
+  ChartColumn,
   ChevronRight,
   Flag,
   FolderTree,
@@ -51,6 +52,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
         icon: Users,
         badge: (p) => p.wholesaleActivations,
       },
+      { href: "/sellers", label: "Sellers & sales", icon: ChartColumn },
       { href: "/products", label: "Products", icon: Package },
       { href: "/orders", label: "Orders", icon: ShoppingCart },
       {
@@ -102,6 +104,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/users": "Users & stores",
   "/products": "Products",
   "/orders": "Orders",
+  "/sellers": "Sellers & sales",
   "/delivery": "Delivery",
   "/ads": "Product ads",
   "/featured": "Featured stores",

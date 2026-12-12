@@ -8,6 +8,7 @@ import { Badge, Busy, Card, EmptyState, ErrorState, KeyValue, Spinner, StatusBad
 import { Table, Td, Th, Tr } from "@/components/ui/Table";
 import { formatBdt, formatDateTime, shortId, timeAgo } from "@/lib/format";
 import { useAdminQuery } from "@/lib/hooks";
+import type { SellerSalesResponse } from "@/features/sellers/sales";
 
 type MoneySummaryResponse = {
   sellers: { available: number; awaitingSettlement: number; paidOut: number };
@@ -237,6 +238,65 @@ type SellerSummary = {
 
 const METHOD_NAME: Record<string, string> = { bkash: "bKash", nagad: "Nagad", bank: "Bank" };
 
+const SALES_PERIODS = [
+  ["all", "All time"],
+  ["30d", "30 days"],
+  ["7d", "7 days"],
+] as const;
+
+/** One seller: how much they sold and earned, and what they withdrew. */
+function SellerSalesCard({ sellerId }: { sellerId: string }) {
+  const [period, setPeriod] = useState<string>("all");
+  const { data, error, isPending, isPlaceholderData, refetch } = useAdminQuery<SellerSalesResponse>(
+    "seller-sales",
+    "/delivery/seller-sales",
+    { sellerId, period, limit: 1 }
+  );
+  const s = data?.sellers[0];
+  return (
+    <Card
+      title="Sales & earnings"
+      actions={
+        <div className="flex gap-1">
+          {SALES_PERIODS.map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setPeriod(value)}
+              className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${period === value ? "bg-primary text-white" : "text-muted hover:bg-surface-muted"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      }
+    >
+      {isPending ? (
+        <Spinner />
+      ) : error ? (
+        <ErrorState error={error} onRetry={() => void refetch()} />
+      ) : s ? (
+        <Busy active={isPlaceholderData}>
+          <KeyValue
+            items={[
+              ["Orders", `${s.orders.total} (${s.orders.completed} done · ${s.orders.active} open · ${s.orders.cancelled} cancelled)`],
+              ["Items sold", s.itemsSold],
+              ["Earned", <span key="e" className="font-semibold">{formatBdt(s.earned)}</span>],
+              ["JBH service charge", formatBdt(s.serviceCharge)],
+              ["Withdrawn (all time)", formatBdt(s.money.withdrawn)],
+              ["Can withdraw now", <span key="w" className="font-semibold text-emerald-700">{formatBdt(s.money.withdrawable)}</span>],
+              ["Requested, not paid", formatBdt(s.money.pendingRequests)],
+              ["Waiting on Pathao", formatBdt(s.money.awaitingSettlement)],
+            ]}
+          />
+        </Busy>
+      ) : (
+        <p className="text-sm text-gray-500">No sales yet.</p>
+      )}
+    </Card>
+  );
+}
+
 /** User page: a seller's pickup address, money and parcels in one place. */
 export function SellerMoneyCards({ sellerId }: { sellerId: string }) {
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -252,6 +312,7 @@ export function SellerMoneyCards({ sellerId }: { sellerId: string }) {
 
   return (
     <>
+      <SellerSalesCard sellerId={sellerId} />
       <Card
         title="Pickup address (Pathao)"
         actions={
